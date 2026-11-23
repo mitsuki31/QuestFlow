@@ -1,44 +1,39 @@
-<img width=100% src="./assets/banner.png" alt="header"/> 
+# QuestFlow
 
-# Discord Web Auto Quest Extension (Reimagined)
+<img alt="QuestFlow icon" align="left" src="./assets/icon.png" width="120">
 
-<img align="right" src="./assets/icon.png" width=200 alt="Discord Auto Quest Extension logo">
+QuestFlow is a browser extension that automates supported Discord quests. Start all selected quests with a single action and let them run concurrently, without manually watching videos or launching games.
 
-Chromium extension that automatically completes Discord quests. No more manually watching videos or playing games — just click a button and let it run all selected quests at the same time automatically and work for all devices.
+[![Book](https://api.iconify.design/mdi/file-document-alert.svg?width=1em&color=white) Author Notice](./NOTICE.md) &nbsp;&bull;&nbsp;
+[![License](https://api.iconify.design/ic/round-privacy-tip.svg?width=1em&color=white) Privacy Policy](./PRIVACY.md) &nbsp;&bull;&nbsp;
+[![License](https://api.iconify.design/catppuccin/license.svg?width=1em) License (GPL v3.0)](./LICENSE)
 
-<table>
-  <thead>
-    <tr>
-      <th colspan="3">PROJECT HISTORY</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td><strong>Founder</strong></td>
-      <td><a href="https://github.com/aamiaa"><strong>aamiaa</strong></a> 🌸</td>
-      <td><a href="https://gist.github.com/aamiaa/204cd9d42013ded9faf646fae7f89fbb">Source (Gist)</a></td>
-    </tr>
-    <tr>
-      <td><strong>Previous Successor</strong></td>
-      <td><a href="https://github.com/nvckai"><strong>nvckai</strong></a></td>
-      <td><a href="https://github.com/nvckai/Discord-Web-Auto-Quest-Extension">Source (Repo)</a></td>
-    </tr>
-  </tbody>
-</table>
+> [!WARNING]
+> **USE THIS EXTENSION AT YOUR OWN RISK**
+>
+> This extension automates Discord quest activities and may conflict with Discord's Terms of Service. Use it at your own discretion. You are responsible for any consequences resulting from its use, including potential account restrictions or bans.
 
-> [!WARNING]  
-> **USE THIS EXTENSION AT YOUR OWN RISK!**  
-> Before use this Chrome extension, please consider to [read the author notes](#author-notes--support-author) first.
+> [!IMPORTANT]
+> This repository is intended for educational purposes and security research. It demonstrates the use of browser APIs, user-agent spoofing, and related browser-extension techniques. You are responsible for ensuring that your use of this software complies with applicable terms and policies.
 
 ---
 
-## Reimagined Features
+## Features
 
-- Entirely rewritten in TypeScript while preserving the original extension's core behavior
-- Quest processor now supports concurrent processing, allowing multiple quests to run simultaneously
-- Improved code logic, error handling, and overall processing reliability
-- Expanded and reorganized project structure to separate responsibilities and make future development easier
-- Floating controls with an expandable quest panel, live progress, quest-type badges, and author credits
+- Concurrent quest processing, allowing multiple selected quests to run simultaneously.
+- Improved processing logic, error handling, and overall reliability.
+- Reorganized project structure with clearer separation of responsibilities, making future development and maintenance easier.
+- Featured floating controls with an expandable quest panel, live progress updates, quest-type badges, and author credits.
+
+## About This Project
+
+**QuestFlow** is an independently maintained and substantially modified continuation of the original [**Discord Web Auto Quest Extension**](https://github.com/nvckai/Discord-Web-Auto-Quest-Extension).
+
+The original project was created by [**nvckai**](https://github.com/nvckai) and released under the [GNU General Public License v3.0](./LICENSE).
+
+QuestFlow builds upon that work with a substantial codebase rewrite and architectural improvements, including a migration to TypeScript, concurrent quest processing, improved error handling, and a reorganized project structure.
+
+Original copyright and license notices are retained where applicable. See [NOTICE](./NOTICE) for additional attribution and project history.
 
 ## What It Does
 
@@ -57,9 +52,8 @@ The extension spoofs your user-agent to make Discord think you're using the desk
 | ------------- | -------------- | ----------------- | :----: |
 | Google Chrome | Chromium | All editions | ✅ |
 | Microsoft Edge | Chromium | All editions | ❌ |
+| Brave Browser | Chromium | All editions | ✅ |
 | Zen Browser | Firefox | Stable | ✅ |
-| ~~Mozilla Firefox~~ | ~~Firefox~~ | ~~Stable~~ | ❌ |
-| Mozilla Firefox | Firefox | Beta | ❌ |
 | Mozilla Firefox | Firefox | Developer Edition | ❌ |
 | Mozilla Firefox | Firefox | Nightly | ❌ |
 | Mozilla Firefox | Firefox | ESR | ❌ |
@@ -81,22 +75,24 @@ The extension can be installed in two ways:
 ### From GitHub Releases (Recommended)
 
 1. Download the appropriate ZIP archive from the **Assets** section.
-   - [**Go to the latest release**](https://github.com/mitsuki31/Discord-Web-Auto-Quest-Extension/releases/latest)
+   - [**Go to the latest release**](https://github.com/mitsuki31/QuestFlow/releases/latest)
 
 #### For Chromium-based Browsers
 
-1. Download the ZIP archive with the `-chrome` suffix.
-2. Extract the downloaded ZIP archive.
-3. Open your Chromium-based browser and navigate to `chrome://extensions/`.
-4. Enable **Developer mode**.
-5. Click **Load unpacked** and select the extracted extension folder.
+2. Download the ZIP archive with the `-chrome` suffix.
+3. Extract the downloaded ZIP archive.
+   - For Windows (using WinRAR) please use **Extract Here** option
+   - For Linux (using `unrar`): `unrar x <file.zip>`
+4. Open your Chromium-based browser and navigate to `chrome://extensions/`.
+5. Enable **Developer mode**.
+6. Click **Load unpacked** and select the extracted extension folder.
 
 #### For Firefox-based Browsers
 
-1. Download the ZIP archive with the `-firefox` suffix.
-2. Open Firefox and navigate to `about:addons`.
-3. Click the gear icon to open the settings menu, then select **Install Add-on From File...**.
-4. Select the downloaded ZIP archive.
+2. Download the ZIP archive with the `-firefox` suffix.
+3. Open Firefox and navigate to `about:addons`.
+4. Click the gear icon to open the settings menu, then select **Install Add-on From File...**.
+5. Select the downloaded ZIP archive.
 
 ### From Source
 
@@ -106,12 +102,10 @@ The extension can be installed in two ways:
 1. Clone or download this repository.
 2. Navigate to the project directory and run `npm install` to install the required dependencies.
 3. Choose the appropriate commands for your browser:
-
    - **Chromium** (Chrome, Edge, Brave, etc.):
      ```bash
      npm run build:chrome && npm run package
      ```
-
    - **Firefox** (Mozilla Firefox, Zen Browser, etc.):
      ```bash
      npm run build:firefox && npm run package:flat
@@ -178,41 +172,25 @@ To use this extension on Android:
    - Accept at least one quest
    - Select **"Playing on Desktop"**
    - Then **REFRESH** the page
-6. A **`Running Quests`** button should appear - tap it and you're all set!
+6. A **`Run Quests`** button should appear - tap it and you're all set!
    - If the button doesn't appear, try refreshing the quest page again
 
-> **Notes**: This setup is optimized for mobile via Lemur Browser because of its Chrome extension support.
+> [!NOTE]  
+> The setup above is for **Lemur Browser** because of its Chromium extension support.
+>
+> You can use **Firefox Nightly** if you want using it in Firefox-based browser.
 
 ---
 
-## Troubleshooting
-
-### Button doesn't appear
-
-- Make sure you're on `discord.com/quest-home`
-- Refresh the page
-- Check that the extension is enabled in `chrome://extensions/` (Chromium) or `about:addons` (Firefox)
-
-### Quest not completing
-
-- Open the Developer Tools (<kbd>F12</kbd> or <kbd>Ctrl + Shift + I</kbd>)
-- Go to Console and check for the error messages
-- Make sure you've accepted the quests first
-- Some quest types work better in the actual Discord desktop app
-- Try refreshing and running the code again
-
-### User-Agent warnings
-
-- The console might show warnings about user-agent detection, this is normal
-- The extension uses multiple methods to override it, so it should still working
-
 ## Technical Details
 
-- **Manifest Version**: V3
-- **Build Tool**: ESBuild with TypeScript support
-- **Bundling**: All source files bundled into single IIFE modules
-- **Target Browser**: Chromium 120+ and/or Firefox 142.0+
-- **File Size**: Optimized production builds with no source maps (&lt;500kB)
+| | |
+| --- | --- |
+| **Manifest Version** | V3 |
+| **Build Tool** | ESBuild with TypeScript support |
+| **Bundling** | All source files bundled into single IIFE modules |
+| **Target Browser** | Chromium 120+ and/or Firefox 142.0+ |
+| **File Size** | Optimized production builds with no source maps (&lt;500kB) |
 
 ## Development Scripts
 
@@ -222,45 +200,3 @@ To use this extension on Android:
 - `npm run build:prod` - Production build
 - `npm run package` - Create production-ready ZIP archive
   - This script is automatically called by the GitHub workflow when releases are published
-
----
-
-## Previous Author Notes & Support
-
-> [!NOTE]  
-> Join Discord ID Server: <https://discord.gg/HbZEEuj4KJ>
-
-> [!IMPORTANT]  
-> **April 25, 2026**  
-> Extension is now working normally. Thank you~ 💝
-
-> [!CAUTION]  
-> **August 26, 2026**  
-> Discord has started suspending quest access of people caught automating quest completion.
-> Some users have received the following system message:
-> 
-> <img width="1500" height="272" alt="image" src="https://i.imgur.com/XVvjcvD.png" />
-> 
-> Use the script at your own risk.
-
----
-
-## About This Project
-
-**Discord Web Auto Quest Extension (Reimagined)** is a heavily modified continuation of the original [**Discord Web Auto Quest Extension**](https://github.com/nvckai/Discord-Web-Auto-Quest-Extension).
-
-The project was originally created by [**nvckai**](https://github.com/nvckai) and released under
-the [GNU General Public License v3.0](./LICENSE).
-
-This version has been substantially rewritten and reworked,
-including a TypeScript migration, concurrent quest processing,
-improved error handling, and a reorganized project structure.
-
-The original copyright and license notices are retained where
-applicable.
-
-> [!WARNING]  
-> This is a tool for automating Discord quests. Use at your own risk and be aware of Discord's Terms of Service. I'm not responsible if your account gets flagged or banned.
-
-> [!IMPORTANT]  
-> This repository is strictly for educational purposes and security research only. It is designed to demonstrate how web APIs and user-agent spoofing work in a browser environment. Any misuse of this tool is the sole responsibility of the user. The author does not condone any actions that violate third-party Terms of Service.
