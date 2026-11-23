@@ -1,10 +1,10 @@
 # AGENTS.md
 
-This file provides guidance for AI agents working with the Discord Web Auto Quest Extension codebase.
+This file provides guidance for AI agents working with the QuestFlow codebase.
 
 ## Project Overview
 
-**Discord Web Auto Quest Extension (Reimagined)** — Manifest V3 browser extension (Chromium/Firefox) that automates Discord quest completion. Injects code into Discord's web client, hooks internal webpack modules, spoofs User-Agent to mimic Discord desktop client, processes quests concurrently.
+**QuestFlow** — Manifest V3 browser extension (Chromium/Firefox) that automates Discord quest completion. Injects code into Discord's web client, hooks internal webpack modules, spoofs User-Agent to mimic Discord desktop client, processes quests concurrently.
 
 **Key capabilities:**
 - Video watching quests (`WATCH_VIDEO`, `WATCH_VIDEO_ON_MOBILE`)
@@ -148,7 +148,7 @@ Since the manifest file is a merged version of Chromium Manifest V3 and Firefox 
 
 | Name | Replace Value |
 |------|---------------|
-| `{name}` | `"Discord Web Auto Quest (Reimagined)"` |
+| `{name}` | `"QuestFlow"` |
 | `{version}` | `version` value from `package.json` |
 | `{description}` | `description` value from `package.json` |
 | `{homepage_url}` | `homepage` value from `package.json` |
