@@ -1,6 +1,6 @@
 {
   "name": "questflow",
-  "version": "1.0.0",
+  "version": "0.0.0",
   "title": "QuestFlow",
   "description": "A reimagined Discord web auto quest extension.",
   "type": "module",
