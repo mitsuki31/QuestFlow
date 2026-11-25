@@ -1,7 +1,7 @@
 import { QUEST_MAX_ATTEMPTS, QUEST_CHECK_INTERVAL } from "../../constants";
 import { sendUpdate } from "../../shared/messaging";
 import type { WebpackRequire, NewWindowI, QuestStateI, QuestStores } from "../../types";
-import { sleep } from "../../utils";
+import { sleep } from "../../utils/quest";
 import { loadStores, processVideoStep, processHeartbeatStep } from "./processor";
 import { getActiveQuests, initializeQuestState } from "./state";
 

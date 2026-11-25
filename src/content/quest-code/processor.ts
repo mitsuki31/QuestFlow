@@ -9,7 +9,7 @@ import type {
 } from "../../types";
 import { findModule } from "../../discord/modules";
 import { notifyUI } from "../../shared/messaging";
-import { questUrl } from "../../utils";
+import { questUrl } from "../../utils/quest";
 import { getChannelId } from "./state";
 
 export function loadStores(webpackRequire: WebpackRequire): QuestStores | null {

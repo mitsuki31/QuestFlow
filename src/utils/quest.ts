@@ -1,9 +1,8 @@
-import { QUEST_HEARTBEAT_URL, QUEST_VPROGRESS_URL } from "./constants";
+import { QUEST_HEARTBEAT_URL, QUEST_VPROGRESS_URL } from "../constants";
 
 export function sleep(ms: number): Promise<void> {
   return new Promise(resolve => setTimeout(resolve, ms));
 }
-
 
 type QuestUrlType = "video_progress" | "heartbeat"
 
