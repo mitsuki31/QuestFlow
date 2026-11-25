@@ -85,7 +85,7 @@ async function createProductionZip(): Promise<void> {
     console.info(`[create-zip] :: Version: ${version}`);
 
     // Create archive directory name
-    const archiveName = `Discord-Auto-Quest-v${version}`;
+    const archiveName = `QuestFlow-v${version}`;
     const archiveDir = path.join(TMP_DIR, archiveName);
     const distZipPath = path.join(DIST_DIR, `${archiveName}.zip`);
 

@@ -35,7 +35,7 @@ jobs:
 
           mkdir -p release/
 
-          zip_files=(dist/Discord-Auto-Quest-v*.zip)
+          zip_files=(dist/QuestFlow-v*.zip)
 
           if (( ${#zip_files[@]} != 2 )); then
             echo "Expected 2 production ZIP files, found ${#zip_files[@]}" >&2
@@ -44,7 +44,7 @@ jobs:
 
           mv "${zip_files[@]}" release/ --verbose
 
-          ls -la release/Discord-Auto-Quest-v*.zip
+          ls -la release/QuestFlow-v*.zip
 
       - name: Validate release assets
         shell: bash
@@ -52,7 +52,7 @@ jobs:
           set -Eeuo pipefail
           shopt -s nullglob
 
-          zip_files=(release/Discord-Auto-Quest-v*.zip)
+          zip_files=(release/QuestFlow-v*.zip)
 
           if (( ${#zip_files[@]} != 2 )); then
             echo "Expected 2 release ZIP files, found ${#zip_files[@]}" >&2
@@ -65,7 +65,7 @@ jobs:
       - name: Upload release assets
         uses: softprops/action-gh-release@v2
         with:
-          files: release/Discord-Auto-Quest-v*.zip
+          files: release/QuestFlow-v*.zip
           fail_on_unmatched_files: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
