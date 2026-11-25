@@ -1,6 +1,6 @@
 export const GH_REPO_URL = "https://github.com/mitsuki31/QuestFlow";
 
-export const DWAQ_AUTHORS = [
+export const QF_AUTHORS = [
   // 0 => Original author
   {
     name: "nvckai",

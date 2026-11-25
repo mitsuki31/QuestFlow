@@ -39,44 +39,44 @@ function progressText(quest: QuestListItem): string {
 
 function createQuestItem(quest: QuestListItem): HTMLElement {
   const item = document.createElement("article");
-  item.className = "dwaq-quest-item";
+  item.className = "qf-quest-item";
   item.dataset.questId = quest.id;
 
   const header = document.createElement("div");
-  header.className = "dwaq-quest-header";
+  header.className = "qf-quest-header";
   const badge = document.createElement("span");
-  badge.className = "dwaq-quest-badge";
+  badge.className = "qf-quest-badge";
   const name = document.createElement("span");
-  name.className = "dwaq-quest-name";
+  name.className = "qf-quest-name";
   header.append(badge, name);
 
   const bar = document.createElement("div");
-  bar.className = "dwaq-progress-bar";
+  bar.className = "qf-progress-bar";
   bar.setAttribute("role", "progressbar");
   const fill = document.createElement("div");
-  fill.className = "dwaq-progress-fill";
+  fill.className = "qf-progress-fill";
   bar.appendChild(fill);
 
   const text = document.createElement("div");
-  text.className = "dwaq-progress-text";
+  text.className = "qf-progress-text";
   item.append(header, bar, text);
   updateQuestItem(item, quest, false);
   return item;
 }
 
 function updateQuestItem(item: HTMLElement, quest: QuestListItem, animateCompletion = true): void {
-  const wasComplete = item.classList.contains("dwaq-quest-item--complete");
+  const wasComplete = item.classList.contains("qf-quest-item--complete");
   const badgeData = badgeFor(quest.taskType);
-  const badge = item.querySelector<HTMLSpanElement>(".dwaq-quest-badge");
-  const name = item.querySelector<HTMLSpanElement>(".dwaq-quest-name");
-  const bar = item.querySelector<HTMLDivElement>(".dwaq-progress-bar");
-  const fill = item.querySelector<HTMLDivElement>(".dwaq-progress-fill");
-  const text = item.querySelector<HTMLDivElement>(".dwaq-progress-text");
+  const badge = item.querySelector<HTMLSpanElement>(".qf-quest-badge");
+  const name = item.querySelector<HTMLSpanElement>(".qf-quest-name");
+  const bar = item.querySelector<HTMLDivElement>(".qf-progress-bar");
+  const fill = item.querySelector<HTMLDivElement>(".qf-progress-fill");
+  const text = item.querySelector<HTMLDivElement>(".qf-progress-text");
   const percentage = percentageFor(quest);
 
-  item.classList.toggle("dwaq-quest-item--complete", quest.completed);
+  item.classList.toggle("qf-quest-item--complete", quest.completed);
   if (badge) {
-    badge.className = `dwaq-quest-badge dwaq-quest-badge--${badgeData.type}`;
+    badge.className = `qf-quest-badge qf-quest-badge--${badgeData.type}`;
     badge.textContent = badgeData.label;
   }
   if (name) {
@@ -91,29 +91,29 @@ function updateQuestItem(item: HTMLElement, quest: QuestListItem, animateComplet
   }
   if (fill) {
     fill.style.width = `${percentage}%`;
-    fill.classList.toggle("dwaq-progress-fill--complete", quest.completed);
+    fill.classList.toggle("qf-progress-fill--complete", quest.completed);
   }
   if (text) text.textContent = progressText(quest);
 
   if (!animateCompletion || !quest.completed || wasComplete) return;
-  item.classList.add("dwaq-quest-item--completing");
+  item.classList.add("qf-quest-item--completing");
   clearCompletionTimer(quest.id);
   completionTimers.set(quest.id, setTimeout(() => {
-    item.classList.remove("dwaq-quest-item--completing");
+    item.classList.remove("qf-quest-item--completing");
     completionTimers.delete(quest.id);
   }, 600));
 }
 
 export function renderQuestList(container: HTMLElement, quests: QuestListItem[]): void {
   const scrollTop = container.scrollTop;
-  const empty = container.querySelector<HTMLElement>(".dwaq-empty-state");
+  const empty = container.querySelector<HTMLElement>(".qf-empty-state");
 
   if (quests.length === 0) {
     for (const id of itemElements.keys()) clearCompletionTimer(id);
     itemElements.clear();
     if (!empty) {
       const message = document.createElement("p");
-      message.className = "dwaq-empty-state";
+      message.className = "qf-empty-state";
       message.textContent = "No quests";
       container.replaceChildren(message);
     }
