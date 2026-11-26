@@ -17,7 +17,6 @@ const __dirname = path.dirname(__filename);
 const ROOT_DIR = path.resolve(__dirname, "..");
 const MANIFEST_FILE = path.join(ROOT_DIR, 'public', 'manifest.json');
 const DIST_DIR = path.join(ROOT_DIR, 'dist');
-const DIST_MANIFEST = path.join(DIST_DIR, 'manifest.json');
 const PROJECT_INI_FILE = path.join(ROOT_DIR, 'PROJECT.ini');
 const PROJECT_CFG = await loadProjectConfig(PROJECT_INI_FILE);
 
@@ -40,6 +39,7 @@ const RM_FIREFOX_FIELDS = [
 type ParsedArgs = {
   use: ManifestType | undefined;
   minify: boolean;
+  outputDir: string;
 };
 
 function parseArgs(args: NodeJS.Process["argv"]): ParsedArgs {
@@ -60,9 +60,22 @@ function parseArgs(args: NodeJS.Process["argv"]): ParsedArgs {
     use = value as ManifestType;
   }
 
+  // Parse -o/--output
+  const outputArgIndex = args.findIndex(a => ['-o', '--output'].includes(a));
+  let outputDir = DIST_DIR;
+
+  if (outputArgIndex !== -1) {
+    const value = args[outputArgIndex + 1];
+    if (!value || value.startsWith('-')) {
+      throw new TypeError('Argument -o/--output requires a directory path');
+    }
+    outputDir = path.resolve(ROOT_DIR, value);
+  }
+
   return {
     use: use || undefined,
-    minify: args.some(v => ['-m', '--minify'].includes(v))
+    minify: args.some(v => ['-m', '--minify'].includes(v)),
+    outputDir,
   } satisfies ParsedArgs
 }
 
@@ -78,6 +91,43 @@ const MANIFEST_PLACEHOLDERS: Readonly<ManifestPlaceholders> = {
   homepage_url: PROJECT_CFG.Project.url
 };
 
+
+// Exported interface for programmatic use
+export interface ManifestOptions {
+  use: ManifestType;
+  minify: boolean;
+  outputDir: string;
+  manifestPath?: string;
+  projectConfig?: typeof PROJECT_CFG;
+}
+
+// Exported function for programmatic use
+export async function generateManifest(opts: ManifestOptions): Promise<string> {
+  const manifest = loadJson<Record<string, any>>(opts.manifestPath || MANIFEST_FILE);
+
+  const selectedRmFields = [
+    ...RM_DEFAULT,
+    ...(opts.use === 'firefox' ? RM_FIREFOX_FIELDS : RM_CHROME_FIELDS)
+  ];
+
+  let newManifest = structuredClone(manifest) as typeof manifest;
+  for (const field of selectedRmFields) {
+    newManifest = removeField(newManifest, field);
+  }
+
+  newManifest = parseManifest(newManifest);
+
+  await fs.promises.mkdir(opts.outputDir, { recursive: true });
+  const outputManifestPath = path.join(opts.outputDir, 'manifest.json');
+  await fs.promises.writeFile(
+    outputManifestPath,
+    JSON.stringify(newManifest, null, opts.minify ? 0 : 2),
+    'utf8'
+  );
+
+  console.log(`Wrote ${path.relative(ROOT_DIR, outputManifestPath)}`);
+  return outputManifestPath;
+}
 
 function stripJsonComments(content: string): string {
   let result = '';
@@ -240,32 +290,25 @@ function parseManifest<T extends Record<string, unknown>>(obj: T): T {
 
 
 
+// CLI entry point
 function build() {
   const args = process.argv.slice(2);
-  const manifest = loadJson<Record<string, any>>(MANIFEST_FILE);
   const parsedArgs = parseArgs(args);
 
-  const selectedRmFields = [
-    ...RM_DEFAULT,
-    ...(parsedArgs.use === 'firefox' ? RM_FIREFOX_FIELDS : RM_CHROME_FIELDS)
-  ];
-
-  let newManifest = structuredClone(manifest) as typeof manifest;
-  for (const field of selectedRmFields) {
-    newManifest = removeField(newManifest, field);
+  if (!parsedArgs.use) {
+    throw new TypeError('Missing required -u/--use argument [chrome | firefox]');
   }
 
-  // Parse the manifest, replacing any placeholder
-  newManifest = parseManifest(newManifest);
-
-  fs.mkdirSync(DIST_DIR, { recursive: true });
-  fs.writeFileSync(
-    DIST_MANIFEST,
-    JSON.stringify(newManifest, null, parsedArgs.minify ? 0 : 2),
-    'utf8'
-  );
-
-  console.log(`Wrote ${path.relative(ROOT_DIR, DIST_MANIFEST)}`);
+  generateManifest({
+    use: parsedArgs.use,
+    minify: parsedArgs.minify,
+    outputDir: parsedArgs.outputDir,
+  }).catch(err => {
+    console.error(err);
+    process.exit(1);
+  });
 }
 
-build();
+if (import.meta.main) {
+  build();
+}
