@@ -12,4 +12,4 @@ export const ELEMENT_IDS = {
   activeCountBadge: "DiscordQuestActiveCountBadge",
 } as const;
 
-export const STYLE_ID = "dwaq-styles";
+export const STYLE_ID = "qf-styles";

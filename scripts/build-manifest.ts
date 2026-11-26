@@ -1,8 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import pkgJson from '../package.json' with { type: 'json' };
-
+import { loadProjectConfig } from '../src/utils/project-config';
 
 type ManifestType = "chrome" | "firefox";
 type ManifestPlaceholders = {
@@ -19,6 +18,8 @@ const ROOT_DIR = path.resolve(__dirname, "..");
 const MANIFEST_FILE = path.join(ROOT_DIR, 'public', 'manifest.json');
 const DIST_DIR = path.join(ROOT_DIR, 'dist');
 const DIST_MANIFEST = path.join(DIST_DIR, 'manifest.json');
+const PROJECT_INI_FILE = path.join(ROOT_DIR, 'PROJECT.ini');
+const PROJECT_CFG = await loadProjectConfig(PROJECT_INI_FILE);
 
 // Field names in this list will always be dropped
 const RM_DEFAULT = [
@@ -31,7 +32,6 @@ const RM_CHROME_FIELDS = [
 ] as const;
 
 const RM_FIREFOX_FIELDS = [
-  "version_name",
   "background.service_worker"
 ] as const;
 
@@ -72,13 +72,10 @@ const PLACHOLDER_REGEX = /\{([A-Za-z_0-9]+)\}/;
 const PLACHOLDER_REGEX_G = new RegExp(PLACHOLDER_REGEX.source, 'g');
 
 const MANIFEST_PLACEHOLDERS: Readonly<ManifestPlaceholders> = {
-  name: 'Discord Web Auto Quest (Reimagined)',
-  version: pkgJson.version as ManifestPlaceholders["version"],
-  description: pkgJson.description,
-  homepage_url: ((): string => {
-    const u = new URL(pkgJson.homepage);
-    return u.origin + u.pathname;
-  })()
+  name: PROJECT_CFG.Project.name,
+  version: PROJECT_CFG.Project.version as ManifestPlaceholders["version"],
+  description: PROJECT_CFG.Project.description,
+  homepage_url: PROJECT_CFG.Project.url
 };
 
 

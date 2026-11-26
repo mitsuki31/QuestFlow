@@ -37,12 +37,12 @@ for browser in chrome firefox; do
 
     echo "[build.sh] Building the extension for '$browser' browser..."
 
-    [[ -d dist/ ]] && rm -f dist/Discord-Auto-Quest-v*.zip
+    [[ -d dist/ ]] && rm -f dist/QuestFlow-v*.zip
     npm run "$build_cmd"
     npm run "$package_cmd"
 
     # Find generated ZIP
-    zip_files=(dist/Discord-Auto-Quest-v*.zip)
+    zip_files=(dist/QuestFlow-v*.zip)
 
     if (( ${#zip_files[@]} != 1 )); then
         echo "[build.sh] Expected exactly one ZIP file, found ${#zip_files[@]}" >&2

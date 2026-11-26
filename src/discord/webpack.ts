@@ -1,6 +1,6 @@
 import type { WebpackRequire, NewWindowI } from "../types";
 import { QUEST_MAX_ATTEMPTS, QUEST_CHECK_INTERVAL } from "../constants";
-import { sleep } from "../utils";
+import { sleep } from "../utils/quest";
 
 export async function waitForWebpack(): Promise<WebpackRequire | null> {
   let attempts = 0;
