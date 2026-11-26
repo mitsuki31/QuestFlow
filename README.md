@@ -194,9 +194,32 @@ To use this extension on Android:
 
 ## Development Scripts
 
-- `npm run typecheck` - TypeScript type checking
-- `npm run build` - Build extension for development
-- `npm run build:watch` - Watch mode for development
-- `npm run build:prod` - Production build
-- `npm run package` - Create production-ready ZIP archive
-  - This script is automatically called by the GitHub workflow when releases are published
+### Type Checking
+
+| Command | Description |
+| ------- | ----------- |
+| `typecheck` | Run TypeScript type checking |
+| `typecheck:watch` | Run TypeScript type checking in watch mode |
+
+### Build
+
+| Command | Description |
+| ------- | ----------- |
+| `build` | Build the extension for development (both Chrome and Firefox) |
+| `build:prod` | Build the extension for production (both Chrome and Firefox) |
+| `build:watch` | Rebuild the extension automatically when source files change |
+| `build:chrome` | Build the extension for Chrome and Chromium-based browsers |
+| `build:chrome:prod` | Build the Chrome/Chromium extension for production |
+| `build:firefox` | Build the extension for Firefox |
+| `build:firefox:prod` | Build the Firefox extension for production |
+| `build:manifest` | Generate and validate the browser-specific manifest using the `--use` argument |
+| `clean` | Clean up `dist/` directory |
+
+### Packaging
+
+| Command | Description |
+| ------- | ----------- |
+| `package` | Package build artifacts into a ZIP archive while preserving the directory structure |
+| `package:flat` | Package build artifacts into a flattened ZIP archive, placing extension files at the archive root |
+| `package:chrome` | Package build artifacts into a ZIP archive with Chromium configuration |
+| `package:firefox` | Package build artifacts into a ZIP archive with Firefox configuration |
