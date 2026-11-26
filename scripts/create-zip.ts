@@ -3,6 +3,7 @@ import { createWriteStream, existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { ZipFile } from "yazl";
+import { loadProjectConfig } from "../src/utils/project-config";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -13,13 +14,22 @@ const TMP_DIR = path.join(ROOT_DIR, "tmp");
 
 const EXTERNAL_FILES = [
   "LICENSE",
-  "PRIVACY.md"
+  "PRIVACY.md",
+  "NOTICE.md"
 ] as const;
 
-async function getPackageVersion(): Promise<string> {
-  const packageJsonPath = path.join(ROOT_DIR, "package.json");
-  const packageJson = JSON.parse(await fs.readFile(packageJsonPath, "utf8"));
-  return packageJson.version;
+type BrowserType = "chrome" | "firefox";
+type ProjectConfig = {
+  name: string;
+  version: string;
+};
+
+async function getProjectConfig(): Promise<ProjectConfig> {
+  const config = await loadProjectConfig()
+  return {
+    name: config.Project.name,
+    version: config.Project.version
+  } satisfies ProjectConfig;
 }
 
 function relpath(p: string): string {
@@ -75,17 +85,49 @@ async function createProductionZip(): Promise<void> {
     // CLI flags
     const args = process.argv.slice(2);
     const FLAT = args.some((x) => x === "--flat");
+    const projectConfig = await getProjectConfig();
 
-    if (FLAT) {
-      console.info("[create-zip] :: Flat mode: zip contents will be archived at root (no base directory)");
+    // Parse --browser argument
+    const browserArgIndex = args.findIndex(a => ['-b', '--browser'].includes(a));
+    let browser: BrowserType | null = null; // default
+
+    if (browserArgIndex !== -1) {
+      const value = args[browserArgIndex + 1];
+      if (!value || value.startsWith('-')) {
+        throw new TypeError('Argument -b/--browser requires a value [chrome | firefox]');
+      }
+      if (!['chrome', 'firefox'].includes(value)) {
+        throw new TypeError(`Invalid value for -b/--browser: "${value}". Expected [chrome | firefox]`);
+      }
+      browser = value as BrowserType;
     }
 
+    // For Firefox, default to flat mode; for Chrome, default to non-flat
+    const effectiveFlat = FLAT || browser === "firefox";
+
+    if (effectiveFlat && !FLAT) {
+      console.info(`[create-zip] :: Auto-enabled flat mode for ${browser}`);
+    }
+
+    console.info(`[create-zip] :: Target browser: ${browser}`);
+    console.info(`[create-zip] :: Flat mode: ${effectiveFlat ? "yes (Firefox)" : "no (Chrome)"}`);
+
     // Get version from package.json
-    const version = await getPackageVersion();
+    const version = projectConfig.version;
     console.info(`[create-zip] :: Version: ${version}`);
 
+    // Source directory is browser-specific
+    const sourceDir = path.join(DIST_DIR, browser ?? '.');
+
+    // Verify source directory exists
+    try {
+      await fs.access(sourceDir);
+    } catch {
+      throw new Error(`Source directory not found: ${sourceDir}. Run 'npm run build' first.`);
+    }
+
     // Create archive directory name
-    const archiveName = `QuestFlow-v${version}`;
+    const archiveName = `${projectConfig.name}-v${version}${browser ? `-${browser}` : ''}`;
     const archiveDir = path.join(TMP_DIR, archiveName);
     const distZipPath = path.join(DIST_DIR, `${archiveName}.zip`);
 
@@ -100,20 +142,12 @@ async function createProductionZip(): Promise<void> {
 
     const includedFiles: { source: string; dest: string }[] = [];
 
-    // Include files from dist/
-    const distFiles = await fs.readdir(DIST_DIR);
+    // Include files from browser-specific dist/
+    const distFiles = await fs.readdir(sourceDir);
 
     for (const file of distFiles) {
-      if (file.endsWith(".map")) {
-        console.info(`[create-zip] :: Skipping source map: '${file}'`);
-        continue;
-      }
-
-      // Skip previously generated ZIP file, if any
-      if (file === `${archiveName}.zip`) continue;
-
       includedFiles.push({
-        source: path.join(DIST_DIR, file),
+        source: path.join(sourceDir, file),
         dest: path.join(archiveDir, file),
       });
     }
@@ -148,7 +182,7 @@ async function createProductionZip(): Promise<void> {
     // Create zip archive
     console.info(`[create-zip] :: Creating zip archive: ${relpath(distZipPath)}`);
     console.info("[create-zip] :: Zipping ---------------------- BEGIN");
-    const baseDir = FLAT ? archiveDir : path.dirname(archiveDir);
+    const baseDir = effectiveFlat ? archiveDir : path.dirname(archiveDir);
     await createArchive(archiveDir, distZipPath, baseDir);
     console.info("[create-zip] :: Zipping ---------------------- DONE");
 
