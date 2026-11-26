@@ -8,16 +8,19 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "typecheck:watch": "tsc --noEmit --watch",
-    "build": "npm run typecheck && tsx scripts/build.ts",
-    "build:watch": "npm run typecheck && tsx --watch scripts/build.ts",
+    "build": "run-p clean typecheck && tsx scripts/build.ts --all",
+    "build:watch": "run-p clean typecheck && tsx --watch scripts/build.ts",
     "build:manifest": "tsx scripts/build-manifest.ts",
-    "build:chrome": "npm run build && npm run build:manifest -- --use chrome",
-    "build:firefox": "npm run build && npm run build:manifest -- --use firefox",
-    "build:prod": "npm run typecheck && tsx scripts/build.ts --production && npm run build:manifest",
-    "build:chrome:prod": "npm run typecheck && tsx scripts/build.ts --production && npm run build:manifest -- --minify --use chrome",
-    "build:firefox:prod": "npm run typecheck && tsx scripts/build.ts --production && npm run build:manifest -- --minify --use firefox",
+    "build:chrome": "run-p clean typecheck && tsx scripts/build.ts && run-s \"build:manifest -- --use chrome\"",
+    "build:firefox": "run-p clean typecheck && tsx scripts/build.ts && run-s \"build:manifest -- --use firefox\"",
+    "build:prod": "run-p clean typecheck && tsx scripts/build.ts --production --all",
+    "build:chrome:prod": "run-p clean typecheck && tsx scripts/build.ts --production && npm run build:manifest -- --minify --use chrome",
+    "build:firefox:prod": "run-p clean typecheck && tsx scripts/build.ts --production && npm run build:manifest -- --minify --use firefox",
     "package": "tsx scripts/create-zip.ts",
-    "package:flat": "tsx scripts/create-zip.ts --flat"
+    "package:flat": "tsx scripts/create-zip.ts --flat",
+    "package:chrome": "npm run package -- --browser chrome",
+    "package:firefox": "npm run package -- --browser firefox",
+    "clean": "rimraf -I dist/"
   },
   "repository": {
     "type": "git",
