@@ -87,13 +87,13 @@ async function prebuild(): Promise<void> {
 
 async function postbuild(targetDir: string): Promise<void> {
   for (const [base, source] of EXTERNAL_FILES) {
-    // Skip public/ (contains manifest) - handled separately
-    if (base === ".") continue;
+    const outbase = base === "." ? targetDir : path.join(targetDir, base);
 
-    const outbase = path.join(targetDir, base);
     await fs.cp(source, outbase, {
       recursive: true,
       preserveTimestamps: true,
+      // manifest.json is generated per browser via generateManifest()
+      filter: src => path.basename(src) !== "manifest.json",
     });
 
     console.info(`[esbuild:postbuild] :: Copied '${path.relative(ROOT_DIR, source)}' to '${path.relative(ROOT_DIR, outbase)}' directory recursively`);
@@ -107,43 +107,21 @@ async function build(): Promise<void> {
 
   console.info("[esbuild:build] :: Building the application...");
 
-  // Build JS files ONCE to a temp location, then copy
-  const tempDir = path.join(ROOT_DIR, ".dist-temp");
-  await fs.rm(tempDir, { recursive: true, force: true });
-  await fs.mkdir(tempDir, { recursive: true });
-
   try {
-    for (const [name, options] of Object.entries(entries)) {
-      const outfile = path.join(tempDir, `${name}.js`);
-
-      await esbuild({
-        ...buildOptions,
-        ...options,
-
-        outfile,
-      });
-    }
-
     if (IS_ALL) {
-      // Copy to both browser dirs
       for (const browser of ["chrome", "firefox"] as const) {
         const browserDir = path.join(DIST_DIR, browser);
 
-        // Copy JS files
-        for (const [name] of Object.entries(entries)) {
-          await fs.cp(
-            path.join(tempDir, `${name}.js`),
-            path.join(browserDir, `${name}.js`)
-          );
-          // Copy sourcemap if exists (dev mode)
-          if (!IS_PROD) {
-            const mapSrc = path.join(tempDir, `${name}.js.map`);
-            const mapDest = path.join(browserDir, `${name}.js.map`);
-            try { await fs.cp(mapSrc, mapDest); } catch { /* ignore */ }
-          }
+        for (const [name, options] of Object.entries(entries)) {
+          const outfile = path.join(browserDir, `${name}.js`);
+
+          await esbuild({
+            ...buildOptions,
+            ...options,
+            outfile,
+          });
         }
 
-        // Copy assets (skip public/ - contains manifest)
         await postbuild(browserDir);
 
         // Generate manifest for this browser
@@ -153,9 +131,6 @@ async function build(): Promise<void> {
           outputDir: browserDir,
         });
       }
-
-      // Cleanup temp
-      await fs.rm(tempDir, { recursive: true, force: true });
     } else {
       // SINGLE BROWSER (current behavior) - default to Chrome
       for (const [name, options] of Object.entries(entries)) {
@@ -166,6 +141,7 @@ async function build(): Promise<void> {
           outfile,
         });
       }
+
       await postbuild(DIST_DIR);
       // Generate default Chrome manifest
       await generateManifest({
@@ -177,11 +153,8 @@ async function build(): Promise<void> {
 
     console.info("[esbuild:build] :: Build completed!");
   } catch (error) {
-    // Cleanup temp on error
-    try { await fs.rm(tempDir, { recursive: true, force: true }); } catch { /* ignore */ }
+    console.log("[esbuild:build] :: Build failed due to an error occurred\n");
     throw error;
-  } finally {
-    await fs.rm(tempDir, { recursive: true, force: true });
   }
 }
 
