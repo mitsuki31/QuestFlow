@@ -1,6 +1,7 @@
 export type NewWindowI = typeof window & {
 	$?: Record<string, any> | undefined;
 	__QUEST_VERSION?: string | undefined;
+	__QUEST_RUNNING?: boolean | undefined;
 	webpackChunkdiscord_app?: WebpackChunk | undefined;
 };
 
@@ -15,7 +16,8 @@ export interface DiscordApi {
 export interface DiscordApiResponse {
   body?: {
     completed_at?: string | null;
-    progress?: Record<string, { value?: number } | undefined>;
+    stream_progress_seconds?: number;
+    progress?: Record<string, { value?: number; completed_at?: string | null } | undefined>;
   };
 }
 
@@ -26,6 +28,8 @@ export interface QuestScoreI {
 export interface QuestStateI {
   quest: QuestI;
   taskType: TaskType;
+  applicationId?: string | undefined;
+  channelId?: string | undefined;
   secondsNeeded: number;
   currentProgress: number;
   completed: boolean;
@@ -33,23 +37,36 @@ export interface QuestStateI {
   questName: string;
 }
 
+export interface QuestTaskApplication {
+  id?: string;
+  name?: string;
+}
+
+export interface QuestTaskConfigEntry {
+  type?: string;
+  target?: number;
+  applications?: QuestTaskApplication[];
+  [props: PropertyKey]: unknown;
+}
+
+export interface QuestTaskConfig {
+  tasks: Partial<Record<TaskType, QuestTaskConfigEntry>>;
+  [props: PropertyKey]: unknown;
+}
+
 export interface QuestI {
 	id: string;
 	config: {
-		expiresAt: Date;
+		expiresAt: Date | string;
+		application?: {
+			id?: string;
+			name?: string;
+		};
 		messages: {
 			questName: string;
 		};
-		taskConfig?: {
-			tasks: Record<TaskType, any>;
-
-			[props: PropertyKey]: unknown;
-		}
-		taskConfigV2?: {
-			tasks: Record<TaskType, string>;
-
-			[props: PropertyKey]: unknown;
-		}
+		taskConfig?: QuestTaskConfig;
+		taskConfigV2?: QuestTaskConfig;
 
 		[props: PropertyKey]: unknown;
 	};
