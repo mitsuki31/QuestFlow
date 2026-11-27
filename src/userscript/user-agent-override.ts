@@ -16,8 +16,8 @@ import { ELECTRON_USER_AGENT } from "../constants";
       configurable: true
     });
 
-    console.info('[Discord Auto Quest] User-Agent override active:', ELECTRON_USER_AGENT);
+    console.info('[QuestFlow] User-Agent override active:', ELECTRON_USER_AGENT);
   } catch (error) {
-    console.error('[Discord Auto Quest] Failed to override user agent:', error);
+    console.error('[QuestFlow] Failed to override user agent:', error);
   }
 })();

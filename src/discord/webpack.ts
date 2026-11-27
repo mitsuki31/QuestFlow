@@ -7,7 +7,7 @@ export async function waitForWebpack(): Promise<WebpackRequire | null> {
 
   while (attempts <= QUEST_MAX_ATTEMPTS) {
     if (attempts >= QUEST_MAX_ATTEMPTS) {
-      console.error("Discord Auto Quest: Unable to locate Discord webpack runtime.");
+      console.error("QuestFlow: Unable to locate Discord webpack runtime.");
       return null;
     }
 
@@ -51,7 +51,7 @@ export async function waitForWebpack(): Promise<WebpackRequire | null> {
       attempts++;
 
       if (attempts >= QUEST_MAX_ATTEMPTS) {
-        console.error("Discord Auto Quest: Failed to access webpack runtime.", error);
+        console.error("QuestFlow: Failed to access webpack runtime.", error);
         return null;
       }
 

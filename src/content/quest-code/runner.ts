@@ -98,20 +98,20 @@ export async function runQuestCode(webpackRequire: WebpackRequire): Promise<void
   }
 
   if (discordWindow.__QUEST_RUNNING) {
-    console.warn("Discord Auto Quest: Quest automation is already running.");
+    console.warn("QuestFlow: Quest automation is already running.");
     return;
   }
 
   discordWindow.__QUEST_RUNNING = true;
 
   try {
-    console.info(`Discord Auto Quest: Initializing... (v${version})`);
+    console.info(`QuestFlow: Initializing... (v${version})`);
 
     const stores = loadStores(webpackRequire);
 
     if (!stores) {
       console.error(
-        "Discord Auto Quest: Required Discord modules were not found.",
+        "QuestFlow: Required Discord modules were not found.",
       );
       return;
     }
@@ -120,7 +120,7 @@ export async function runQuestCode(webpackRequire: WebpackRequire): Promise<void
 
     if (activeQuests.length === 0) {
       console.info(
-        "Discord Auto Quest: You don't have any uncompleted active quests!",
+        "QuestFlow: You don't have any uncompleted active quests!",
       );
       return;
     }
@@ -132,14 +132,14 @@ export async function runQuestCode(webpackRequire: WebpackRequire): Promise<void
         questStates.push(initializeQuestState(quest));
       } catch (error) {
         console.error(
-          `Discord Auto Quest: Failed to initialize quest ${quest.id}.`,
+          `QuestFlow: Failed to initialize quest ${quest.id}.`,
           error,
         );
       }
     }
 
     if (questStates.length === 0) {
-      console.warn("Discord Auto Quest: No supported active quests could be initialized.");
+      console.warn("QuestFlow: No supported active quests could be initialized.");
       return;
     }
 
@@ -156,7 +156,7 @@ export async function runQuestCode(webpackRequire: WebpackRequire): Promise<void
     );
 
     // Run the processes in parallel
-    console.group("[Discord Auto Quest] Running Quests");
+    console.group("[QuestFlow] Running Quests");
     const questResultsPromise = Promise.all(
       questStates
         .filter(state => !state.completed)
@@ -174,7 +174,7 @@ export async function runQuestCode(webpackRequire: WebpackRequire): Promise<void
 
     // Quest results
     console.groupCollapsed(
-      `[Discord Auto Quest] Quest Results | ${totalSuccess} Success : ${totalFailed} Failed`
+      `[QuestFlow] Quest Results | ${totalSuccess} Success : ${totalFailed} Failed`
     );
     questResults.forEach((result, idx) => {
       console.info(
