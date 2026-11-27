@@ -25,7 +25,12 @@ jobs:
         run: npm ci
 
       - name: Build extension
-        run: bash .github/scripts/build.sh --minify
+        run: npm run build:prod
+
+      - name: Packaging extension
+        run: >-
+          npm run package:chrome &&
+          npm run package:firefox
 
       - name: Collect production artifacts
         shell: bash

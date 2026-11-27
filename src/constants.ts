@@ -14,7 +14,7 @@ export const QF_AUTHORS = [
 ] as const;
 
 /** Electron User-Agent */
-export const ELECTRON_USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Discord/1.0.0 Chrome/120.0.0.0 Electron/28.0.0 Safari/537.36';
+export const ELECTRON_USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) discord/1.0.9259 Chrome/148.0.7778.280 Electron/42.11.4 Safari/537.36';
 
 export const QUEST_CHECK_INTERVAL = 100;
 export const QUEST_MAX_ATTEMPTS = 100;
