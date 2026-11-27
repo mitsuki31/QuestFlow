@@ -1,4 +1,10 @@
-import { QUEST_MAX_ATTEMPTS, QUEST_CHECK_INTERVAL } from "../../constants";
+import {
+  QUEST_HEARTBEAT_INTERVAL,
+  QUEST_HEARTBEAT_JITTER,
+  QUEST_RETRY_BASE_DELAY,
+  QUEST_RETRY_MAX_ATTEMPTS,
+  QUEST_RETRY_MAX_DELAY,
+} from "../../constants";
 import { sendUpdate } from "../../shared/messaging";
 import type { WebpackRequire, NewWindowI, QuestStateI, QuestStores } from "../../types";
 import { sleep } from "../../utils/quest";
@@ -29,21 +35,29 @@ async function processQuest(
     const isVideo = state.taskType.startsWith("WATCH_VIDEO");
 
     try {
-      const isProcessSuccess = isVideo
+      const result = isVideo
         ? await processVideoStep(state, stores.api)
         : await processHeartbeatStep(state, stores);
 
-      if (!isProcessSuccess) {
+      if (!result.ok) {
+        if (!result.retryable) {
+          throw result.error;
+        }
+
         attempts++;
 
-        if (attempts >= QUEST_MAX_ATTEMPTS) {
+        if (attempts >= QUEST_RETRY_MAX_ATTEMPTS) {
           throw new Error(
-            `Giving up at ${attempts} attempts on quest ID: ${state.quest.id}`,
+            `Giving up at ${attempts} attempts on quest ID: ${state.quest.id} (${result.error.message})`,
           );
         }
 
-        // Wait for a bit before continuing
-        await sleep(QUEST_CHECK_INTERVAL);
+        const backoffDelay = Math.min(
+          QUEST_RETRY_MAX_DELAY,
+          QUEST_RETRY_BASE_DELAY * 2 ** (attempts - 1),
+        ) + Math.random() * 1_000;
+
+        await sleep(result.retryAfterMs ?? backoffDelay);
         continue;
       }
 
@@ -53,7 +67,7 @@ async function processQuest(
       if (!state.completed) {
         const sleepTime = isVideo
           ? 1_000 + Math.random() * 500
-          : 20_000 + Math.random() * 2_000;
+          : QUEST_HEARTBEAT_INTERVAL + Math.random() * QUEST_HEARTBEAT_JITTER;
 
         await sleep(sleepTime);
       }
@@ -83,77 +97,93 @@ export async function runQuestCode(webpackRequire: WebpackRequire): Promise<void
     // Nothing to do if the property cannot be removed.
   }
 
-  console.info(`Discord Auto Quest: Initializing... (v${version})`);
-
-  const stores = loadStores(webpackRequire);
-
-  if (!stores) {
-    console.error(
-      "Discord Auto Quest: Required Discord modules were not found.",
-    );
+  if (discordWindow.__QUEST_RUNNING) {
+    console.warn("QuestFlow: Quest automation is already running.");
     return;
   }
 
-  const activeQuests = getActiveQuests(stores.questsStore);
+  discordWindow.__QUEST_RUNNING = true;
 
-  if (activeQuests.length === 0) {
-    console.info(
-      "Discord Auto Quest: You don't have any uncompleted active quests!",
-    );
-    return;
-  }
+  try {
+    console.info(`QuestFlow: Initializing... (v${version})`);
 
-  const questStates: QuestStateI[] = [];
+    const stores = loadStores(webpackRequire);
 
-  for (const quest of activeQuests) {
-    try {
-      questStates.push(initializeQuestState(quest));
-    } catch (error) {
+    if (!stores) {
       console.error(
-        `Discord Auto Quest: Failed to initialize quest ${quest.id}.`,
-        error,
+        "QuestFlow: Required Discord modules were not found.",
       );
+      return;
     }
-  }
 
-  sendUpdate(
-    "QUEST_LIST",
-    questStates.map(state => ({
-      id: state.quest.id,
-      name: state.questName,
-      taskType: state.taskType,
-      progress: Math.floor(state.currentProgress),
-      target: state.secondsNeeded,
-      completed: state.completed,
-    })),
-  );
+    const activeQuests = getActiveQuests(stores.questsStore);
 
-  // Run the processes in parallel
-  console.group("[Discord Auto Quest] Running Quests");
-  const questResultsPromise = Promise.all(
-    questStates
-      .filter(state => !state.completed)
-      .map((state, idx) => {
-        console.info(`[${idx + 1}] Quest <${state.quest.id}>: ${state.questName}`);
-        return processQuest(state, stores);
-      })
-  );
-  console.groupEnd();
-  const questResults = await questResultsPromise;
+    if (activeQuests.length === 0) {
+      console.info(
+        "QuestFlow: You don't have any uncompleted active quests!",
+      );
+      return;
+    }
 
-  // Get total success and failed quests
-  const totalSuccess = questResults.filter(res => res.success).length;
-  const totalFailed = questResults.length - totalSuccess;
+    const questStates: QuestStateI[] = [];
 
-  // Quest results
-  console.groupCollapsed(
-    `[Discord Auto Quest] Quest Results | ${totalSuccess} Success : ${totalFailed} Failed`
-  );
-  questResults.forEach((result, idx) => {
-    console.info(
-      `[${idx + 1}] Quest <${result.quest.id}>: ${result.success ? '✓ Success' : '✕ Failed'}`
+    for (const quest of activeQuests) {
+      try {
+        questStates.push(initializeQuestState(quest));
+      } catch (error) {
+        console.error(
+          `QuestFlow: Failed to initialize quest ${quest.id}.`,
+          error,
+        );
+      }
+    }
+
+    if (questStates.length === 0) {
+      console.warn("QuestFlow: No supported active quests could be initialized.");
+      return;
+    }
+
+    sendUpdate(
+      "QUEST_LIST",
+      questStates.map(state => ({
+        id: state.quest.id,
+        name: state.questName,
+        taskType: state.taskType,
+        progress: Math.floor(state.currentProgress),
+        target: state.secondsNeeded,
+        completed: state.completed,
+      })),
     );
-    if (!result.success) console.error("  >", result.error);
-  });
-  console.groupEnd();
+
+    // Run the processes in parallel
+    console.group("[QuestFlow] Running Quests");
+    const questResultsPromise = Promise.all(
+      questStates
+        .filter(state => !state.completed)
+        .map((state, idx) => {
+          console.info(`[${idx + 1}] Quest <${state.quest.id}>: ${state.questName}`);
+          return processQuest(state, stores);
+        })
+    );
+    console.groupEnd();
+    const questResults = await questResultsPromise;
+
+    // Get total success and failed quests
+    const totalSuccess = questResults.filter(res => res.success).length;
+    const totalFailed = questResults.length - totalSuccess;
+
+    // Quest results
+    console.groupCollapsed(
+      `[QuestFlow] Quest Results | ${totalSuccess} Success : ${totalFailed} Failed`
+    );
+    questResults.forEach((result, idx) => {
+      console.info(
+        `[${idx + 1}] Quest <${result.quest.id}>: ${result.success ? '✓ Success' : '✕ Failed'}`
+      );
+      if (!result.success) console.error("  >", result.error);
+    });
+    console.groupEnd();
+  } finally {
+    discordWindow.__QUEST_RUNNING = false;
+  }
 }

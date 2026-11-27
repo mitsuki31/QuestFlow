@@ -18,6 +18,12 @@ export const ELECTRON_USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Ap
 
 export const QUEST_CHECK_INTERVAL = 100;
 export const QUEST_MAX_ATTEMPTS = 100;
+export const QUEST_RETRY_MAX_ATTEMPTS = 15;
+export const QUEST_RETRY_BASE_DELAY = 2_000;
+export const QUEST_RETRY_MAX_DELAY = 30_000;
+export const QUEST_HEARTBEAT_INTERVAL = 25_000;
+export const QUEST_HEARTBEAT_JITTER = 5_000;
+export const QUEST_HEARTBEAT_MIN_SPACING = 2_000;
 // Endpoint URLs
 export const QUEST_VPROGRESS_URL = "/quests/{ID}/video-progress";  // replace the {ID}
 export const QUEST_HEARTBEAT_URL = "/quests/{ID}/heartbeat";       // replace the {ID}

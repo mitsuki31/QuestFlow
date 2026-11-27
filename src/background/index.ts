@@ -1,7 +1,7 @@
 import type { NewWindowI } from "../types";
 
 chrome.runtime.onInstalled.addListener(() => {
-  console.info("Discord Auto Quest extension installed");
+  console.info("QuestFlow extension installed");
 });
 
 chrome.runtime.onMessage.addListener(function (request, sender, sendResponse) {
