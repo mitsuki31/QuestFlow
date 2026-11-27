@@ -5,7 +5,27 @@ import type {
   QuestScoreI,
   QuestI,
   QuestStateI,
+  QuestTaskConfig,
+  TaskType,
 } from "../../types";
+
+export function getTaskConfig(quest: QuestI): QuestTaskConfig | undefined {
+  const v2 = quest.config.taskConfigV2;
+  if (v2?.tasks && Object.keys(v2.tasks).length > 0) {
+    return v2;
+  }
+  return quest.config.taskConfig ?? v2;
+}
+
+export function getApplicationId(
+  quest: QuestI,
+  taskType: TaskType,
+): string | undefined {
+  const taskConfig = getTaskConfig(quest);
+  const taskData = taskConfig?.tasks[taskType];
+
+  return taskData?.applications?.[0]?.id ?? quest.config.application?.id;
+}
 
 export function getActiveQuests(questsStore: QuestScoreI): QuestI[] {
   return [...questsStore.quests.values()].filter(quest => {
@@ -16,7 +36,7 @@ export function getActiveQuests(questsStore: QuestScoreI): QuestI[] {
     const isCompleted = userStatus?.completedAt != null;
     const isEnrolled = userStatus?.enrolledAt != null;
 
-    const taskConfig = config.taskConfig ?? config.taskConfigV2;
+    const taskConfig = getTaskConfig(quest);
     if (!taskConfig) return false;
 
     const hasSupportedTask = SUPPORTED_TASKS.some(
@@ -59,7 +79,7 @@ export function getChannelId(
 
 
 export function initializeQuestState(quest: QuestI): QuestStateI {
-  const taskConfig = quest.config.taskConfig ?? quest.config.taskConfigV2;
+  const taskConfig = getTaskConfig(quest);
   if (!taskConfig) {
     throw new Error(`Quest ${quest.id} has no task configuration.`);
   }
@@ -73,16 +93,27 @@ export function initializeQuestState(quest: QuestI): QuestStateI {
   }
 
   const taskData = taskConfig.tasks[taskType];
+  const applicationId = taskData?.applications?.[0]?.id ?? quest.config.application?.id;
+  if (taskType === "PLAY_ON_DESKTOP" && !applicationId) {
+    throw new Error(`Quest ${quest.id} is missing application ID for ${taskType}.`);
+  }
+
   const secondsNeeded = Number(taskData?.target ?? 0);
-  const currentProgress = Number(
+  if (!Number.isFinite(secondsNeeded) || secondsNeeded <= 0) {
+    throw new Error(`Quest ${quest.id} has invalid target duration for ${taskType}.`);
+  }
+
+  const rawProgress = Number(
     quest.userStatus?.progress?.[taskType]?.value
       ?? quest.userStatus?.streamProgressSeconds
       ?? 0,
   );
+  const currentProgress = Number.isFinite(rawProgress) ? rawProgress : 0;
 
   return {
     quest,
     taskType,
+    applicationId,
     secondsNeeded,
     currentProgress,
     completed: currentProgress >= secondsNeeded,
