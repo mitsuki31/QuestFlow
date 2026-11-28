@@ -7,7 +7,7 @@ import {
 } from "../../constants";
 import { sendUpdate } from "../../shared/messaging";
 import type { WebpackRequire, NewWindowI, QuestStateI, QuestStores } from "../../types";
-import { sleep } from "../../utils/quest";
+import { sleep } from "../../utils";
 import { loadStores, processVideoStep, processHeartbeatStep } from "./processor";
 import { getActiveQuests, initializeQuestState } from "./state";
 
