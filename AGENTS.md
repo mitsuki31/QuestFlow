@@ -33,10 +33,12 @@ src/
 │   │   ├── constants.ts  # Element and stylesheet IDs
 │   │   ├── styles.ts     # Runtime-injected, prefixed UI stylesheet
 │   │   └── navigation.ts # URL checks
-│   └── quest-code/       # Injected into MAIN world (quest-code.js)
-│       ├── runner.ts     # Entry point, parallel quest orchestration
-│       ├── processor.ts  # Video/heartbeat API calls, progress tracking
-│       └── state.ts      # Quest filtering, channel resolution, state init
+│   ├── quest-code/       # Injected into MAIN world (quest-code.js)
+│   │   ├── runner.ts     # Entry point, parallel quest orchestration
+│   │   ├── processor.ts  # Video/heartbeat API calls, progress tracking
+│   │   └── state.ts      # Quest filtering, channel resolution, state init
+│   ├── quest-home.ts     # Content script entry point (quest-home.js)
+│   └── quest-code.ts     # Content script entry point (quest-code.js)
 ├── discord/
 │   ├── modules.ts        # Webpack module finder (findModule)
 │   └── webpack.ts        # Extracts webpackRequire from Discord
@@ -52,14 +54,24 @@ src/
 
 ### Build Outputs (`dist/`)
 
+When building with `--all` flag (default for `npm run build` and `npm run build:prod`):
+
 | File | Format | Purpose |
 |------|--------|---------|
-| `background.js` | ESM | Service worker |
-| `quest-home.js` | IIFE | Content script on quest pages |
-| `quest-code.js` | IIFE | Injected into MAIN world via `chrome.scripting` |
-| `user-agent-override.js` | IIFE | Runs at `document_start` in MAIN world |
-| `manifest.json` | JSON | Browser-specific (Chrome/Firefox) |
-| `rules.json` | JSON | Declarative Net Request rules |
+| `chrome/background.js` | ESM | Service worker (Chrome) |
+| `chrome/quest-home.js` | IIFE | Content script on quest pages |
+| `chrome/quest-code.js` | IIFE | Injected into MAIN world via `chrome.scripting` |
+| `chrome/user-agent-override.js` | IIFE | Runs at `document_start` in MAIN world |
+| `chrome/manifest.json` | JSON | Chrome Manifest V3 |
+| `chrome/rules.json` | JSON | Declarative Net Request rules |
+| `firefox/background.js` | ESM | Service worker (Firefox) |
+| `firefox/quest-home.js` | IIFE | Content script on quest pages |
+| `firefox/quest-code.js` | IIFE | Injected into MAIN world via `chrome.scripting` |
+| `firefox/user-agent-override.js` | IIFE | Runs at `document_start` in MAIN world |
+| `firefox/manifest.json` | JSON | Firefox Manifest V3 |
+| `firefox/rules.json` | JSON | Declarative Net Request rules |
+
+Single-browser builds output directly to `dist/` (default: Chrome).
 
 ### Data Flow
 
@@ -80,30 +92,37 @@ npm run typecheck           # One-off
 npm run typecheck:watch     # Watch mode
 
 # Development builds (sourcemaps, no minify)
-npm run build               # Build all entry points
-npm run build:watch         # Watch mode rebuild
+npm run build               # Build ALL browsers (--all) → dist/chrome/ + dist/firefox/
+npm run build:watch         # Watch mode rebuild (ALL browsers via --all)
+npm run build:chrome        # Build Chrome only + manifest
+npm run build:firefox       # Build Firefox only + manifest
 
 # Production builds (minified, no sourcemaps)
-npm run build:prod          # Both browsers
-npm run build:chrome:prod   # Chrome only
-npm run build:firefox:prod  # Firefox only
+npm run build:prod          # Build ALL browsers (--all) → dist/chrome/ + dist/firefox/
+npm run build:chrome:prod   # Build Chrome production only
+npm run build:firefox:prod  # Build Firefox production only
 
-# Manifest generation (run after build)
-npm run build:manifest -- --use chrome [--minify]
-npm run build:manifest -- --use firefox [--minify]
+# Manifest generation (run after build if needed)
+npm run build:manifest -- --use chrome [--minify] [--output <dir>]
+npm run build:manifest -- --use firefox [--minify] [--output <dir>]
 
 # Packaging (creates ZIP in dist/)
-npm run package             # Standard (with base directory) — for Chromium
-npm run package:flat        # Flat (contents at ZIP root) — for Firefox
+npm run package             # Chrome (non-flat, with base directory)
+npm run package:flat        # Firefox (flat, contents at ZIP root)
+npm run package:chrome      # Explicit Chrome package
+npm run package:firefox     # Explicit Firefox package (auto-flat)
 ```
 
 **Production workflow:**
 ```bash
 # Chromium (Chrome, Edge, Brave, etc.) — unflattened ZIP for folder import
-npm run build:chrome:prod && npm run package
+npm run build:chrome:prod && npm run package:chrome
 
 # Firefox (Zen Browser, etc.) — flat ZIP for direct .zip install
-npm run build:firefox:prod && npm run package:flat
+npm run build:firefox:prod && npm run package:firefox
+
+# Both browsers (CI workflow)
+npm run build:prod && npm run package:chrome && npm run package:firefox
 ```
 
 ## Testing & Debugging
@@ -132,9 +151,16 @@ Iterate `webpackRequire.c`, check exports at `A`, `Ay`, `ZP`, root, apply type g
 ### User-Agent Spoofing (`src/userscript/user-agent-override.ts`)
 Runs at `document_start` in MAIN world. `Object.defineProperty` on `navigator.userAgent` and `navigator.platform` → Electron-like UA string.
 
+Current UA: `discord/1.0.9259 Chrome/148.0.7778.280 Electron/42.11.4`
+
+Update locations:
+- `src/constants.ts` → `ELECTRON_USER_AGENT`
+- `src/userscript/user-agent-override.ts` (imports from constants)
+- `public/rules.json` → DNR rule
+
 ### About Merged Manifest V3
 
-Since the manifest file is a merged version of Chromium Manifest V3 and Firefox Manifest V3, the parsed manifest file will be difference for both builds.
+Since the manifest file is a merged version of Chromium Manifest V3 and Firefox Manifest V3, the parsed manifest file will be different for both builds.
 
 | Field | Chrome | Firefox |
 |-------|--------|---------|
@@ -144,23 +170,24 @@ Since the manifest file is a merged version of Chromium Manifest V3 and Firefox 
 
 `scripts/build-manifest.ts` strips incompatible fields, replaces specific placeholders.
 
-**Currently supported placeholders:**
+**Currently supported placeholders (from PROJECT.ini):**
 
 | Name | Replace Value |
 |------|---------------|
-| `{name}` | `"QuestFlow"` |
-| `{version}` | `version` value from `package.json` |
-| `{description}` | `description` value from `package.json` |
-| `{homepage_url}` | `homepage` value from `package.json` |
+| `{name}` | `Project.name` from PROJECT.ini |
+| `{version}` | `Project.version` from PROJECT.ini |
+| `{description}` | `Project.description` from PROJECT.ini |
+| `{homepage_url}` | `Project.url` from PROJECT.ini |
 
 ## Important Files
 
 | File | Purpose |
 |------|---------|
-| `scripts/build.ts` | ESBuild config, 4 entry points |
-| `scripts/build-manifest.ts` | Manifest parser, placeholder replacement, browser-specific field removal |
-| `scripts/create-zip.ts` | Production ZIP creation (dist + LICENSE + PRIVACY.md) |
+| `scripts/build.ts` | ESBuild config, 4 entry points, `--all` flag for dual-browser output |
+| `scripts/build-manifest.ts` | Manifest parser, placeholder replacement from PROJECT.ini, browser-specific field removal |
+| `scripts/create-zip.ts` | Production ZIP creation (dist + LICENSE + PRIVACY.md + NOTICE.md) |
 | `public/manifest.json` | Source manifest with placeholders & both browser fields |
+| `PROJECT.ini` | Single source of truth for build metadata (name, version, description, author, license, repository) |
 | `src/constants.ts` | Central constants (User-Agent, endpoints, `SUPPORTED_TASKS`) |
 | `src/types.ts` | All TypeScript interfaces (Discord internals, messages, state) |
 
@@ -178,22 +205,38 @@ Since the manifest file is a merged version of Chromium Manifest V3 and Firefox 
 - Quest list rendering: `src/content/quest-home/quest.ts`
 - The panel is non-modal: keep its two native sibling controls independent, preserve Escape/outside-pointer cleanup, and do not add a focus trap.
 
+### Update Version
+1. Edit `PROJECT.ini` `[Project] Version`
+2. Run `npm run build:prod` (picks up version from PROJECT.ini)
+
 ## CI/CD
 
-`.github/workflows/release.yml` triggers on published GitHub releases:
+### Build Workflow (`.github/workflows/build.yml`)
+Triggers on push to master and pull requests:
 1. Checkout, Node 24, `npm ci`
-2. `.github/scripts/build.sh --minify` (builds both browsers, packages)
-3. Validates exactly 2 ZIP files (`-chrome.min.zip`, `-firefox.min.zip`)
-4. Uploads to release assets
+2. `npm run build` (builds both browsers via `--all`)
+3. `npm run package:chrome` && `npm run package:firefox`
+4. Verifies artifacts with `unzip -l`
+5. Uploads Chrome and Firefox ZIPs as artifacts
+
+### Release Workflow (`.github/workflows/release.yml`)
+Triggers on published GitHub releases:
+1. Checkout, Node 24, `npm ci`
+2. `npm run build:prod` (production build, both browsers)
+3. `npm run package:chrome && npm run package:firefox`
+4. Validates exactly 2 ZIP files (`QuestFlow-v*-chrome.zip`, `QuestFlow-v*-firefox.zip`)
+5. Uploads to release assets via `softprops/action-gh-release@v2`
 
 ## Gotchas
 
-- **Firefox**: Requires `package:flat` and `xpinstall.signatures.required = false` in `about:config` for unsigned installs
+- **Firefox**: Requires `package:flat` (or `package:firefox` which auto-enables flat) and `xpinstall.signatures.required = false` in `about:config` for unsigned installs
 - **Discord internals change frequently** — `modules.ts` may need updates when Discord updates
 - **Account risk**: Discord has suspended accounts for quest automation
 - **TypeScript strict**: `exactOptionalPropertyTypes`, `noUncheckedIndexedAccess` enabled
 - **ESM in background**: `background.js` uses `format: "esm"`; content scripts use IIFE
 - **No unit test runner** — only Playwright E2E tests configured
+- **Build with `--all`** creates `dist/chrome/` and `dist/firefox/`; single-browser builds output to `dist/`
+- **Version source of truth** is `PROJECT.ini`, not `package.json` (package.json version stays at `0.0.0`)
 
 ## License
 
