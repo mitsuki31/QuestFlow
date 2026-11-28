@@ -7,7 +7,7 @@ import {
 } from "../../constants";
 import { sendUpdate } from "../../shared/messaging";
 import type { WebpackRequire, NewWindowI, QuestStateI, QuestStores } from "../../types";
-import { sleep } from "../../utils";
+import { sleep, withRetry } from "../../utils";
 import { loadStores, processVideoStep, processHeartbeatStep } from "./processor";
 import { getActiveQuests, initializeQuestState } from "./state";
 
@@ -107,14 +107,7 @@ export async function runQuestCode(webpackRequire: WebpackRequire): Promise<void
   try {
     console.info(`QuestFlow: Initializing... (v${version})`);
 
-    const stores = loadStores(webpackRequire);
-
-    if (!stores) {
-      console.error(
-        "QuestFlow: Required Discord modules were not found.",
-      );
-      return;
-    }
+    const stores = await withRetry(() => loadStores(webpackRequire));
 
     const activeQuests = getActiveQuests(stores.questsStore);
 
