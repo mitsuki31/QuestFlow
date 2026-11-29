@@ -1,17 +1,24 @@
 import { createQuestButton, destroyQuestButton } from "./button";
 import { getQuestControls } from "./dom";
 import { handleWindowMessage } from "./messages";
-import { isQuestHome } from "./navigation";
+import { isQuestHomeOrQuests } from "./navigation";
 import { destroyPanel, initPanel, togglePanel } from "./panel";
 import { stopWatchingRouteChanges, watchRouteChanges } from "./route-watcher";
 import { injectStyles, removeStyles } from "./styles";
 import { ELECTRON_UA_VERSIONS } from "../../constants";
 
 let isInitialized = false;
-let keydownHandler: ((e: KeyboardEvent) => void) | null = null;
+
+function isEditableTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  if (target.isContentEditable) return true;
+  const tag = target.tagName;
+  return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
+}
 
 function onKeyDown(e: KeyboardEvent): void {
-  if (e.altKey && e.key === "q" && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+  if (!isQuestHomeOrQuests() || e.repeat || isEditableTarget(e.target)) return;
+  if (e.altKey && e.key.toLowerCase() === "q" && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
     e.preventDefault();
     togglePanel();
   }
@@ -47,7 +54,7 @@ export function init(): void {
   isInitialized = true;
   injectStyles();
   createQuestButton();
-  if (isQuestHome()) initPanel();
+  if (isQuestHomeOrQuests()) initPanel();
   watchRouteChanges();
   window.addEventListener("message", handleWindowMessage);
   keydownHandler = onKeyDown;
@@ -61,10 +68,7 @@ export function dispose(): void {
   stopWatchingRouteChanges();
   window.removeEventListener("message", handleWindowMessage);
   removeStyles();
-  if (keydownHandler) {
-    document.removeEventListener("keydown", keydownHandler);
-    keydownHandler = null;
-  }
+  document.removeEventListener("keydown", onKeyDown);
   isInitialized = false;
 }
 
