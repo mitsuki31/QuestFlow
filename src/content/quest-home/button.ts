@@ -1,7 +1,7 @@
 import { ELEMENT_IDS } from "./constants";
 import { createElement, getQuestControls } from "./dom";
 import { removeElements } from "./lifecycle";
-import { isQuestHome } from "./navigation";
+import { isQuestHomeOrQuests } from "./navigation";
 import { togglePanel } from "./panel";
 import { questState } from "./state";
 
@@ -72,7 +72,7 @@ function setButtonState(mode: "idle" | "loading" | "success" | "error", message?
 }
 
 export function createQuestButton(): void {
-  if (!isQuestHome()) {
+  if (!isQuestHomeOrQuests()) {
     removeElements();
     return;
   }

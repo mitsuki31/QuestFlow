@@ -10,7 +10,7 @@ import type {
 } from "../../types";
 import { findModule } from "../../discord/modules";
 import { notifyUI } from "../../shared/messaging";
-import { questUrl, sleep } from "../../utils/quest";
+import { questUrl, sleep } from "../../utils";
 import { getChannelId } from "./state";
 
 export type StepResult =

@@ -7,7 +7,7 @@ import {
 } from "../../constants";
 import { sendUpdate } from "../../shared/messaging";
 import type { WebpackRequire, NewWindowI, QuestStateI, QuestStores } from "../../types";
-import { sleep } from "../../utils/quest";
+import { sleep, withRetry } from "../../utils";
 import { loadStores, processVideoStep, processHeartbeatStep } from "./processor";
 import { getActiveQuests, initializeQuestState } from "./state";
 
@@ -107,11 +107,13 @@ export async function runQuestCode(webpackRequire: WebpackRequire): Promise<void
   try {
     console.info(`QuestFlow: Initializing... (v${version})`);
 
-    const stores = loadStores(webpackRequire);
-
-    if (!stores) {
+    let stores: QuestStores;
+    try {
+      stores = await withRetry(() => loadStores(webpackRequire));
+    } catch (error) {
       console.error(
         "QuestFlow: Required Discord modules were not found.",
+        error,
       );
       return;
     }
@@ -183,6 +185,8 @@ export async function runQuestCode(webpackRequire: WebpackRequire): Promise<void
       if (!result.success) console.error("  >", result.error);
     });
     console.groupEnd();
+  } catch (error) {
+    console.error("QuestFlow: Unexpected error during quest automation.", error);
   } finally {
     discordWindow.__QUEST_RUNNING = false;
   }

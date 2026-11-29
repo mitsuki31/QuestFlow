@@ -16,6 +16,15 @@ export const QF_AUTHORS = [
 /** Electron User-Agent */
 export const ELECTRON_USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) discord/1.0.9259 Chrome/148.0.7778.280 Electron/42.11.4 Safari/537.36';
 
+export const ELECTRON_UA_VERSIONS = (() => {
+  const chromeMatch = ELECTRON_USER_AGENT.match(/Chrome\/(\d+)/);
+  const electronMatch = ELECTRON_USER_AGENT.match(/Electron\/(\d+)/);
+  return {
+    chrome: chromeMatch?.[1] ? parseInt(chromeMatch[1], 10) : 0,
+    electron: electronMatch?.[1] ? parseInt(electronMatch[1], 10) : 0,
+  };
+})();
+
 export const QUEST_CHECK_INTERVAL = 100;
 export const QUEST_MAX_ATTEMPTS = 100;
 export const QUEST_RETRY_MAX_ATTEMPTS = 15;

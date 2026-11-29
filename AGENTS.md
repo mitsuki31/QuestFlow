@@ -209,6 +209,41 @@ Since the manifest file is a merged version of Chromium Manifest V3 and Firefox 
 1. Edit `PROJECT.ini` `[Project] Version`
 2. Run `npm run build:prod` (picks up version from PROJECT.ini)
 
+## Security & Code Review Guidelines
+
+Use this section as a general methodology for auditing new changes and existing code for security vulnerabilities and logic defects.
+
+### 1. Threat Model & Trust Boundaries
+QuestFlow spans three distinct execution contexts:
+- **MAIN world** (`quest-code.js`, `user-agent-override.js`): Shares the JS runtime, prototypes, and global error handlers with Discord's web client.
+- **ISOLATED world** (`quest-home.js`): Shares the DOM with the page but has an isolated JS environment and access to limited `chrome.*` APIs.
+- **Service worker** (`background.js`): Holds privileged extension APIs (`chrome.scripting`, `chrome.runtime`).
+
+Treat every boundary crossing—`window.postMessage`, `chrome.runtime.onMessage`, Discord webpack internals, network responses, URLs, and page DOM—as **untrusted input**. TypeScript types *do not* exist at runtime.
+
+### 2. Hunting for Security Vulnerabilities
+- **Privilege escalation & injection**: Check `background/` handlers for strict action allowlists and sender validation (`sender.tab`, origin/URL). Flag any path where page-controlled or message-controlled data influences script injection, dynamic code execution, or privileged extension APIs.
+- **Cross-world message spoofing**: Verify that `window.postMessage` listeners validate `event.source`, message discriminator, and runtime payload types before updating state or triggering actions. Because the page shares `window`, any script in the MAIN world can forge messages.
+- **DOM XSS & unsafe sinks**: Trace all runtime-sourced data (Discord store values, API responses, URL parameters, stored state) to DOM sinks. Flag HTML/script injection sinks (`innerHTML`, `outerHTML`, `insertAdjacentHTML`, inline handlers) and unvalidated `href`/`src` attributes (`javascript:` / `data:` schemes).
+- **Manifest, permissions & network scope**: Audit `public/manifest.json`, `public/rules.json`, and build scripts for least privilege—no unnecessary permissions, overly broad `host_permissions`/`matches`, header-modification rules leaking beyond Discord origins, or unintended outbound network requests.
+- **Detection & operational safety**: Flag uncaught exceptions or unhandled promise rejections in MAIN-world scripts (which page telemetry/error hooks can capture), inconsistent header vs. JS environment spoofing, and aggressive or unpaced API request patterns.
+
+### 3. Hunting for Bad Logic & Runtime Bugs
+- **Unvalidated external shapes**: Reverse-engineered Discord internals and API payloads can omit fields or change types. Check for missing nullish checks, unvalidated numeric values (`NaN`, `Infinity`, `<= 0`), and invalid arguments to shared utilities.
+- **Async control flow & error handling**: Trace every `async` path to its entry point. Check for unhandled rejections, locks or flags not released in `finally`, retry loops that hammer permanent failures or ignore backoff headers, and race conditions across concurrent operations.
+- **State, lifecycle & event hygiene**: In SPA content scripts, trace initialization, disposal, re-initialization, and route transitions end-to-end. Check for:
+  - Duplicate execution (e.g., overlapping observers and navigation events firing twice).
+  - Leaked listeners, observers, timers, or state subscriptions not cleaned up on teardown.
+  - Global listeners acting outside their intended route, focus, or input context.
+  - Divergent predicates or assumptions across sibling modules managing the same feature.
+- **Cross-browser & build parity**: Check that changes to manifests, DNR rules, constants, or scripts behave consistently across both Chromium and Firefox targets and stay aligned with `PROJECT.ini`.
+
+### 4. Audit Workflow
+1. Review both commit history and unstaged working-tree changes separately to understand intent and avoid reporting already-resolved issues.
+2. Read modified files—and their callers, subscribers, and sibling modules—in full rather than auditing diff hunks in isolation.
+3. Trace untrusted inputs from entry point to sink and trace state mutations across world boundaries and navigation transitions.
+4. Verify statically with `npm run typecheck` and `npm run build` (never add unit tests or live-debug against Discord).
+
 ## CI/CD
 
 ### Build Workflow (`.github/workflows/build.yml`)
