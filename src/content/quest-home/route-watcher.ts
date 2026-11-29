@@ -8,12 +8,13 @@ let previousIsQuestHome = isQuestHomeOrQuests();
 let routeObserver: MutationObserver | null = null;
 
 export function watchRouteChanges(): void {
-  let currentUrl = window.location.href;
+  previousUrl = window.location.href;
+  previousIsQuestHome = isQuestHomeOrQuests();
 
   routeObserver?.disconnect();
 
   routeObserver = new MutationObserver(() => {
-    currentUrl = window.location.href;
+    const currentUrl = window.location.href;
 
     if (currentUrl === previousUrl) return;
 
@@ -39,18 +40,25 @@ export function stopWatchingRouteChanges(): void {
 }
 
 function handlePopState(): void {
+  const currentUrl = window.location.href;
+
+  if (currentUrl === previousUrl) return;
+
+  previousUrl = currentUrl;
   handleRouteChange();
 }
 
 export function handleRouteChange(): void {
   const nowIsQuestHome = isQuestHomeOrQuests();
-
-  if (!previousIsQuestHome && nowIsQuestHome) {
-    console.log("[QuestFlow] Navigated back to quest-home, re-initializing...");
-    reinitialize();
-  }
+  const returningToQuests = !previousIsQuestHome && nowIsQuestHome;
 
   previousIsQuestHome = nowIsQuestHome;
+
+  if (returningToQuests) {
+    console.info("[QuestFlow] Navigated back to quest-home, re-initializing...");
+    reinitialize();
+    return;
+  }
 
   createQuestButton();
   if (isQuestHome()) initPanel();
