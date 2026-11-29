@@ -20,19 +20,19 @@ function onKeyDown(e: KeyboardEvent): void {
 function checkVersionDrift(): void {
   const ua = navigator.userAgent;
   const chromeMatch = ua.match(/Chrome\/(\d+)/);
-  const electronMatch = ua.match(/Electron\/(\d+)/);
   const actualChrome = chromeMatch?.[1] ? parseInt(chromeMatch[1], 10) : 0;
-  const actualElectron = electronMatch?.[1] ? parseInt(electronMatch[1], 10) : 0;
 
-  const chromeDrift = Math.abs(actualChrome - ELECTRON_UA_VERSIONS.chrome);
-  const electronDrift = Math.abs(actualElectron - ELECTRON_UA_VERSIONS.electron);
-
-  if (chromeDrift >= 5 || electronDrift >= 3) {
-    console.warn(
-      "[QuestFlow] User-Agent version drift detected. " +
-      `Expected Chrome ${ELECTRON_UA_VERSIONS.chrome}/Electron ${ELECTRON_UA_VERSIONS.electron}, ` +
-      `got Chrome ${actualChrome}/Electron ${actualElectron}.`
-    );
+  // In the isolated content-script world we see the real browser UA,
+  // which has no Electron token. Only warn on Chrome major version drift.
+  if (actualChrome > 0) {
+    const chromeDrift = Math.abs(actualChrome - ELECTRON_UA_VERSIONS.chrome);
+    if (chromeDrift >= 5) {
+      console.warn(
+        "[QuestFlow] Chrome version drift detected. " +
+        `Expected Chrome ${ELECTRON_UA_VERSIONS.chrome}, got Chrome ${actualChrome}. ` +
+        `Update ELECTRON_USER_AGENT in src/constants.ts.`
+      );
+    }
   }
 }
 
@@ -68,7 +68,7 @@ export function dispose(): void {
   isInitialized = false;
 }
 
-export async function reinitialize(): Promise<void> {
+export function reinitialize(): void {
   dispose();
-  await init();
+  init();
 }
