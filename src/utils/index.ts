@@ -23,6 +23,10 @@ export async function withRetry<T>(
   options: WithRetryOptions = {},
 ): Promise<T> {
   const { maxAttempts = 3, baseDelay = 500, onRetry } = options;
+  if (!Number.isInteger(maxAttempts) || maxAttempts < 1) {
+    throw new RangeError(`[QuestFlow] maxAttempts must be a positive integer (got ${maxAttempts})`);
+  }
+
   let lastError: Error | null = null;
 
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
@@ -37,5 +41,5 @@ export async function withRetry<T>(
     }
   }
 
-  throw lastError;
+  throw lastError ?? new Error("[QuestFlow] Retry failed without producing a result");
 }
