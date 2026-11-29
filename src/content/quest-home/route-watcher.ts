@@ -1,5 +1,5 @@
 import { createQuestButton } from "./button";
-import { isQuestHome, isQuestHomeOrQuests } from "./navigation";
+import { isQuestHomeOrQuests } from "./navigation";
 import { initPanel } from "./panel";
 import { reinitialize } from "./lifecycle";
 
@@ -61,5 +61,5 @@ export function handleRouteChange(): void {
   }
 
   createQuestButton();
-  if (isQuestHome()) initPanel();
+  if (isQuestHomeOrQuests()) initPanel();
 }

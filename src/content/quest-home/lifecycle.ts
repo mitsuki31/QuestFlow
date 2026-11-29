@@ -57,8 +57,7 @@ export function init(): void {
   if (isQuestHomeOrQuests()) initPanel();
   watchRouteChanges();
   window.addEventListener("message", handleWindowMessage);
-  keydownHandler = onKeyDown;
-  document.addEventListener("keydown", keydownHandler);
+  document.addEventListener("keydown", onKeyDown);
   checkVersionDrift();
 }
 

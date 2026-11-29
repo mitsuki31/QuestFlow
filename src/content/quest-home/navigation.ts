@@ -6,5 +6,5 @@ export function isQuestHome(): boolean {
 
 export function isQuestHomeOrQuests(): boolean {
   const path = window.location.pathname;
-  return path === QUEST_HOME_PATH || path.startsWith("/quests");
+  return path === QUEST_HOME_PATH || path === "/quests" || path.startsWith("/quests/");
 }
