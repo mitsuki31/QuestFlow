@@ -107,7 +107,16 @@ export async function runQuestCode(webpackRequire: WebpackRequire): Promise<void
   try {
     console.info(`QuestFlow: Initializing... (v${version})`);
 
-    const stores = await withRetry(() => loadStores(webpackRequire));
+    let stores: QuestStores;
+    try {
+      stores = await withRetry(() => loadStores(webpackRequire));
+    } catch (error) {
+      console.error(
+        "QuestFlow: Required Discord modules were not found.",
+        error,
+      );
+      return;
+    }
 
     const activeQuests = getActiveQuests(stores.questsStore);
 
@@ -176,6 +185,8 @@ export async function runQuestCode(webpackRequire: WebpackRequire): Promise<void
       if (!result.success) console.error("  >", result.error);
     });
     console.groupEnd();
+  } catch (error) {
+    console.error("QuestFlow: Unexpected error during quest automation.", error);
   } finally {
     discordWindow.__QUEST_RUNNING = false;
   }
