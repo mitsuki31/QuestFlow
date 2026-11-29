@@ -8,6 +8,7 @@ import { injectStyles, removeStyles } from "./styles";
 import { ELECTRON_UA_VERSIONS } from "../../constants";
 
 let isInitialized = false;
+let hasCheckedVersionDrift = false;
 
 function isEditableTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
@@ -25,21 +26,25 @@ function onKeyDown(e: KeyboardEvent): void {
 }
 
 function checkVersionDrift(): void {
+  if (hasCheckedVersionDrift) return;
+  hasCheckedVersionDrift = true;
+
+  const expectedChrome = ELECTRON_UA_VERSIONS.chrome;
+  if (expectedChrome <= 0) return;
+
   const ua = navigator.userAgent;
   const chromeMatch = ua.match(/Chrome\/(\d+)/);
   const actualChrome = chromeMatch?.[1] ? parseInt(chromeMatch[1], 10) : 0;
 
   // In the isolated content-script world we see the real browser UA,
-  // which has no Electron token. Only warn on Chrome major version drift.
-  if (actualChrome > 0) {
-    const chromeDrift = Math.abs(actualChrome - ELECTRON_UA_VERSIONS.chrome);
-    if (chromeDrift >= 5) {
-      console.warn(
-        "[QuestFlow] Chrome version drift detected. " +
-        `Expected Chrome ${ELECTRON_UA_VERSIONS.chrome}, got Chrome ${actualChrome}. ` +
-        `Update ELECTRON_USER_AGENT in src/constants.ts.`
-      );
-    }
+  // which has no Electron token. Only warn when the spoofed Chrome version
+  // falls behind the running browser by 5+ major versions.
+  if (actualChrome > 0 && actualChrome - expectedChrome >= 5) {
+    console.warn(
+      "[QuestFlow] Chrome version drift detected. " +
+      `Spoofed Chrome ${expectedChrome} is behind browser Chrome ${actualChrome}. ` +
+      `Update ELECTRON_USER_AGENT in src/constants.ts.`
+    );
   }
 }
 
