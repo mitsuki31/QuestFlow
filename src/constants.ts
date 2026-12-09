@@ -13,6 +13,12 @@ export const QF_AUTHORS = [
   }
 ] as const;
 
+/** Discord target domains */
+export const DISCORD_DOMAINS = [
+  "discord.com",
+  "canary.discord.com"
+] as const;
+
 /** Electron User-Agent */
 export const ELECTRON_USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) discord/1.0.9259 Chrome/148.0.7778.280 Electron/42.11.4 Safari/537.36';
 
@@ -49,3 +55,10 @@ export const SUPPORTED_TASKS = [
   "PLAY_ACTIVITY",
   "WATCH_VIDEO_ON_MOBILE"
 ] as const;
+
+
+// ========== Quest History ==========
+
+export const QUEST_HISTORY_STORAGE_KEY = "questflow.questHistory";
+export const QUEST_HISTORY_MAX_ENTRIES = 200;
+export const QUEST_HISTORY_MAX_DATE_MS = 8.64e15;

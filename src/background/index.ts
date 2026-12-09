@@ -1,18 +1,5 @@
 import type { NewWindowI } from "../types";
-
-function isDiscordPageUrl(url: string | undefined): boolean {
-  if (!url) return false;
-
-  try {
-    const parsed = new URL(url);
-    return (
-      parsed.protocol === "https:"
-      && (parsed.hostname === "discord.com" || parsed.hostname === "canary.discord.com")
-    );
-  } catch {
-    return false;
-  }
-}
+import { isDiscordPageUrl } from "../utils";
 
 chrome.runtime.onInstalled.addListener(() => {
   console.info("QuestFlow extension installed");
