@@ -5,7 +5,7 @@ import {
   QUEST_RETRY_MAX_ATTEMPTS,
   QUEST_RETRY_MAX_DELAY,
 } from "../../constants";
-import { sendUpdate } from "../../shared/messaging";
+import { sendUpdate, setMessageAccountId } from "../../shared/messaging";
 import type { WebpackRequire, NewWindowI, QuestStateI, QuestStores } from "../../types";
 import { sleep, withRetry } from "../../utils";
 import { loadStores, processVideoStep, processHeartbeatStep } from "./processor";
@@ -117,6 +117,8 @@ export async function runQuestCode(webpackRequire: WebpackRequire): Promise<void
       );
       return;
     }
+
+    setMessageAccountId(stores.accountId ?? null);
 
     const activeQuests = getActiveQuests(stores.questsStore);
 

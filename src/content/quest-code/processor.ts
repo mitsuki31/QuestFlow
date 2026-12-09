@@ -9,6 +9,7 @@ import type {
   QuestStateI,
 } from "../../types";
 import { findModule } from "../../discord/modules";
+import { getCurrentAccountId } from "../../discord/current-user";
 import { notifyUI } from "../../shared/messaging";
 import { questUrl, sleep } from "../../utils";
 import { getChannelId } from "./state";
@@ -158,11 +159,14 @@ export function loadStores(webpackRequire: WebpackRequire): QuestStores | null {
         || apiModule
     ) as DiscordApi;
 
+    const accountId = getCurrentAccountId(webpackRequire);
+
     return {
       questsStore,
       channelStore: channelStore ?? undefined,
       guildChannelStore: guildChannelStore ?? undefined,
       api: api,
+      ...(accountId !== null ? { accountId } : {}),
     } satisfies QuestStores;
   } catch (error) {
     console.error(
