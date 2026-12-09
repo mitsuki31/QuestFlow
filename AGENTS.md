@@ -23,12 +23,15 @@ src/
 ├── content/
 │   ├── quest-home/       # UI on quest-home page (quest-home.js)
 │   │   ├── button.ts     # "Run Quests" button creation & click handling
-│   │   ├── panel.ts      # Expandable quest progress panel
+│   │   ├── panel.ts      # Expandable quest progress panel & tabs
 │   │   ├── lifecycle.ts  # Initialization, cleanup, route watching
 │   │   ├── route-watcher.ts  # SPA navigation detection
 │   │   ├── messages.ts   # postMessage bridge from quest-code
+│   │   ├── account.ts    # Requests account identity from background
+│   │   ├── history-storage.ts # Per-account localStorage history adapter
+│   │   ├── history.ts    # Quest history tab renderer
 │   │   ├── quest.ts      # Quest list item UI updates
-│   │   ├── state.ts      # In-memory quest state cache
+│   │   ├── state.ts      # In-memory quest and history state cache
 │   │   ├── dom.ts        # DOM helpers
 │   │   ├── constants.ts  # Element and stylesheet IDs
 │   │   ├── styles.ts     # Runtime-injected, prefixed UI stylesheet
@@ -38,11 +41,14 @@ src/
 │   │   ├── processor.ts  # Video/heartbeat API calls, progress tracking
 │   │   └── state.ts      # Quest filtering, channel resolution, state init
 │   ├── quest-home.ts     # Content script entry point (quest-home.js)
-│   └── quest-code.ts     # Content script entry point (quest-code.js)
+│   ├── quest-code.ts     # Content script entry point (quest-code.js)
+│   └── account-code.ts   # MAIN-world account identity probe (account-code.js)
 ├── discord/
 │   ├── modules.ts        # Webpack module finder (findModule)
+│   ├── current-user.ts   # Current Discord account ID lookup
 │   └── webpack.ts        # Extracts webpackRequire from Discord
 ├── shared/
+│   ├── account.ts        # Discord snowflake validator
 │   └── messaging.ts      # postMessage bridge quest-code ↔ quest-home
 ├── userscript/           # Runs at document_start in MAIN world
 │   ├── user-agent-override.ts  # Overrides navigator.userAgent/platform
@@ -61,12 +67,14 @@ When building with `--all` flag (default for `npm run build` and `npm run build:
 | `chrome/background.js` | ESM | Service worker (Chrome) |
 | `chrome/quest-home.js` | IIFE | Content script on quest pages |
 | `chrome/quest-code.js` | IIFE | Injected into MAIN world via `chrome.scripting` |
+| `chrome/account-code.js` | IIFE | Account identity probe injected into MAIN world |
 | `chrome/user-agent-override.js` | IIFE | Runs at `document_start` in MAIN world |
 | `chrome/manifest.json` | JSON | Chrome Manifest V3 |
 | `chrome/rules.json` | JSON | Declarative Net Request rules |
 | `firefox/background.js` | ESM | Service worker (Firefox) |
 | `firefox/quest-home.js` | IIFE | Content script on quest pages |
 | `firefox/quest-code.js` | IIFE | Injected into MAIN world via `chrome.scripting` |
+| `firefox/account-code.js` | IIFE | Account identity probe injected into MAIN world |
 | `firefox/user-agent-override.js` | IIFE | Runs at `document_start` in MAIN world |
 | `firefox/manifest.json` | JSON | Firefox Manifest V3 |
 | `firefox/rules.json` | JSON | Declarative Net Request rules |

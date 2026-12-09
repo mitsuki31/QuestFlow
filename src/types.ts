@@ -106,6 +106,7 @@ export interface QuestStores {
   channelStore?: ChannelStore | undefined;
   guildChannelStore?: GuildChannelStore | undefined;
   api: DiscordApi;
+  accountId?: string | undefined;
 }
 
 export interface WebpackRequire {
@@ -132,7 +133,30 @@ export interface WebpackModule {
 
 export type SupportedQuestMessage =
   | QuestListMessage
-  | QuestUpdateMessage;
+  | QuestUpdateMessage
+  | QuestAccountMessage;
+
+/**
+ * A Discord snowflake (account ID), represented as a string
+ * of 17 to 20 decimal digits.
+ *
+ * @remarks
+ * This is a branded type. The `__brand` property is a compile-time
+ * marker used to distinguish DiscordSnowflake from ordinary strings.
+ * It does not exist at runtime.
+ */
+export type DiscordSnowflake = `${bigint}` & {
+  /** @internal Compile-time-only brand marker. */
+  readonly __brand: "DiscordSnowflake";
+};
+
+export interface QuestHistoryEntry {
+  id: string;
+  name: string;
+  completedAt: number;
+}
+
+export type QuestHistoryStatus = "loading" | "ready" | "unavailable";
 
 export interface ButtonElements {
   button: HTMLButtonElement;
@@ -170,8 +194,9 @@ export interface QuestUpdateData {
 
 export interface QuestMessage {
   prefix: "DISCORD_QUEST_COMPLETER";
-  type: "QUEST_LIST" | "QUEST_UPDATE";
+  type: "QUEST_LIST" | "QUEST_UPDATE" | "QUEST_ACCOUNT";
   data: unknown;
+  accountId?: string | undefined;
 }
 
 export interface QuestListMessage extends QuestMessage {
@@ -182,4 +207,9 @@ export interface QuestListMessage extends QuestMessage {
 export interface QuestUpdateMessage extends QuestMessage {
   type: "QUEST_UPDATE";
   data: QuestUpdateData;
+}
+
+export interface QuestAccountMessage extends QuestMessage {
+  type: "QUEST_ACCOUNT";
+  data: { accountId: string | null; };
 }
