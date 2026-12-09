@@ -1,49 +1,91 @@
+import { isDiscordSnowflake } from "../../shared/account";
 import { questState } from "./state";
-import type { SupportedQuestMessage } from "../../types";
+import type { QuestListItem, SupportedQuestMessage } from "../../types";
 
 export function handleQuestMessage(
   message: SupportedQuestMessage,
 ): void {
   switch (message.type) {
+    case "QUEST_ACCOUNT": {
+      if (message.data.accountId === null) {
+        questState.setQuestHistoryUnavailable();
+      } else {
+        questState.setQuestAccount(message.data.accountId);
+      }
+      break;
+    }
+
     case "QUEST_LIST": {
-      questState.replaceQuests(message.data);
+      questState.replaceQuests(message.data, message.accountId);
       break;
     }
 
     case "QUEST_UPDATE": {
       const existing = questState.getState().quests.get(message.data.id);
-      const nextQuest = {
-        ...message.data,
-      };
+      const nextQuest = { ...message.data };
       const taskType = message.data.taskType ?? existing?.taskType;
       if (taskType !== undefined) nextQuest.taskType = taskType;
-      questState.upsertQuest(nextQuest);
+      questState.upsertQuest(nextQuest, message.accountId);
       break;
     }
   }
 }
 
+function isQuestListItem(value: unknown): value is QuestListItem {
+  if (typeof value !== "object" || value === null) return false;
+  const quest = value as Partial<QuestListItem>;
+  return (
+    typeof quest.id === "string"
+    && quest.id.length > 0
+    && typeof quest.name === "string"
+    && typeof quest.progress === "number"
+    && Number.isFinite(quest.progress)
+    && typeof quest.target === "number"
+    && Number.isFinite(quest.target)
+    && typeof quest.completed === "boolean"
+    && (quest.taskType === undefined || typeof quest.taskType === "string")
+  );
+}
+
+function isQuestAccountData(
+  value: unknown,
+): value is { accountId: string | null; } {
+  if (typeof value !== "object" || value === null) return false;
+  const data = value as { accountId?: unknown; };
+  return data.accountId === null || isDiscordSnowflake(data.accountId);
+}
+
 export function isQuestMessage(
   value: unknown,
 ): value is SupportedQuestMessage {
-  if (typeof value !== "object" || value === null) {
-    return false;
-  }
+  if (typeof value !== "object" || value === null) return false;
 
-  const message = value as Partial<SupportedQuestMessage>;
+  const message = value as {
+    prefix?: unknown;
+    type?: unknown;
+    data?: unknown;
+    accountId?: unknown;
+  };
 
-  if (message.prefix !== "DISCORD_QUEST_COMPLETER") {
-    return false;
-  }
-
+  if (message.prefix !== "DISCORD_QUEST_COMPLETER") return false;
   if (
-    message.type !== "QUEST_LIST"
-    && message.type !== "QUEST_UPDATE"
-  ) {
-    return false;
+    message.accountId !== undefined
+    && !isDiscordSnowflake(message.accountId)
+  ) return false;
+
+  if (message.type === "QUEST_ACCOUNT") {
+    return isQuestAccountData(message.data);
   }
 
-  return true;
+  if (message.type === "QUEST_LIST") {
+    return Array.isArray(message.data) && message.data.every(isQuestListItem);
+  }
+
+  if (message.type === "QUEST_UPDATE") {
+    return isQuestListItem(message.data);
+  }
+
+  return false;
 }
 
 export function handleWindowMessage(event: MessageEvent): void {
