@@ -1,5 +1,19 @@
 import type { NewWindowI } from "../types";
 
+function isDiscordPageUrl(url: string | undefined): boolean {
+  if (!url) return false;
+
+  try {
+    const parsed = new URL(url);
+    return (
+      parsed.protocol === "https:"
+      && (parsed.hostname === "discord.com" || parsed.hostname === "canary.discord.com")
+    );
+  } catch {
+    return false;
+  }
+}
+
 chrome.runtime.onInstalled.addListener(() => {
   console.info("QuestFlow extension installed");
 });
@@ -11,6 +25,31 @@ chrome.runtime.onMessage.addListener(function (request, sender, sendResponse) {
   if (request.action === "getVersion") {
     sendResponse({ version: manifest.version });
     return true;  // Success
+  }
+
+  // :: resolveQuestAccount
+  if (request.action === "resolveQuestAccount") {
+    const tabId = sender.tab?.id;
+
+    if (tabId == null || !isDiscordPageUrl(sender.tab?.url)) {
+      sendResponse({ success: false, error: "Invalid Discord tab" });
+      return false;
+    }
+
+    chrome.scripting.executeScript({
+      target: { tabId },
+      files: ["account-code.js"],
+      world: "MAIN",
+    })
+      .then(function () {
+        sendResponse({ success: true });
+      })
+      .catch(function (error) {
+        console.error("Error injecting account code:", error);
+        sendResponse({ success: false, error: error.message });
+      });
+
+    return true;
   }
 
   // :: executeQuestCode
