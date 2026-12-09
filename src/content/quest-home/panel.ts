@@ -1,13 +1,19 @@
 import { QF_AUTHORS } from "../../constants";
 
+import { requestQuestAccount } from "./account";
 import { ELEMENT_IDS } from "./constants";
 import { createElement, getExpandButton, getQuestControls, getQuestPanel } from "./dom";
+import { renderQuestHistory } from "./history";
 import { clearQuestList, renderQuestList } from "./quest";
 import { questState } from "./state";
 
 let unsubscribe: (() => void) | null = null;
 let closeTimer: ReturnType<typeof setTimeout> | null = null;
 let outsideListenersAttached = false;
+
+type PanelTab = "active" | "history";
+
+let selectedTab: PanelTab = "active";
 
 function addOutsideListeners(): void {
   if (outsideListenersAttached) return;
@@ -30,6 +36,7 @@ function cancelClose(): void {
 }
 
 function closePanel(restoreFocus: boolean): void {
+  selectedTab = "active";
   const panel = getQuestPanel();
   if (!panel) return;
   removeOutsideListeners();
@@ -43,6 +50,53 @@ function closePanel(restoreFocus: boolean): void {
     closeTimer = null;
     if (restoreFocus) getExpandButton()?.focus();
   }, 150);
+}
+
+function createTab(
+  id: string,
+  label: string,
+  controls: string,
+  selected: boolean,
+): HTMLButtonElement {
+  const tab = createElement("button");
+  tab.id = id;
+  tab.type = "button";
+  tab.className = "qf-panel-tab";
+  tab.setAttribute("role", "tab");
+  tab.setAttribute("aria-controls", controls);
+  tab.setAttribute("aria-selected", String(selected));
+  tab.tabIndex = selected ? 0 : -1;
+  tab.textContent = label;
+  return tab;
+}
+
+function activateTab(tab: PanelTab): void {
+  selectedTab = tab;
+  renderPanel();
+}
+
+function handleTabKeydown(event: KeyboardEvent): void {
+  const tabList = event.currentTarget;
+  if (!(tabList instanceof HTMLElement)) return;
+
+  const tabs = Array.from(
+    tabList.querySelectorAll<HTMLButtonElement>("[role='tab']"),
+  );
+  const currentIndex = tabs.findIndex(tab => tab === event.target);
+  if (currentIndex < 0 || tabs.length === 0) return;
+
+  let nextIndex: number;
+  if (event.key === "ArrowRight") nextIndex = (currentIndex + 1) % tabs.length;
+  else if (event.key === "ArrowLeft") nextIndex = (currentIndex - 1 + tabs.length) % tabs.length;
+  else if (event.key === "Home") nextIndex = 0;
+  else if (event.key === "End") nextIndex = tabs.length - 1;
+  else return;
+
+  event.preventDefault();
+  const nextTab = tabs[nextIndex];
+  if (!nextTab) return;
+  activateTab(nextTab.id === ELEMENT_IDS.historyTab ? "history" : "active");
+  nextTab.focus();
 }
 
 function createPanel(): HTMLElement {
@@ -76,9 +130,40 @@ function createPanel(): HTMLElement {
   closeButton.addEventListener("click", () => setPanelExpanded(false, true));
   header.append(titleGroup, closeButton);
 
+  const tabs = createElement("div");
+  tabs.className = "qf-panel-tabs";
+  tabs.setAttribute("role", "tablist");
+  tabs.setAttribute("aria-label", "Quest panel sections");
+
+  const activeTab = createTab(
+    ELEMENT_IDS.activeTab,
+    "Active quests",
+    ELEMENT_IDS.questList,
+    selectedTab === "active",
+  );
+  const historyTab = createTab(
+    ELEMENT_IDS.historyTab,
+    "History",
+    ELEMENT_IDS.historyList,
+    selectedTab === "history",
+  );
+  activeTab.addEventListener("click", () => activateTab("active"));
+  historyTab.addEventListener("click", () => activateTab("history"));
+  tabs.addEventListener("keydown", handleTabKeydown);
+  tabs.append(activeTab, historyTab);
+
   const list = createElement("div");
   list.id = ELEMENT_IDS.questList;
   list.className = "qf-quest-list";
+  list.setAttribute("role", "tabpanel");
+  list.setAttribute("aria-labelledby", ELEMENT_IDS.activeTab);
+
+  const historyList = createElement("div");
+  historyList.id = ELEMENT_IDS.historyList;
+  historyList.className = "qf-quest-list qf-history-list";
+  historyList.setAttribute("role", "tabpanel");
+  historyList.setAttribute("aria-labelledby", ELEMENT_IDS.historyTab);
+  historyList.hidden = selectedTab !== "history";
 
   const footer = createElement("footer");
   footer.id = ELEMENT_IDS.panelFooter;
@@ -107,7 +192,7 @@ function createPanel(): HTMLElement {
   credits.appendChild(contributor);
   footer.append(status, credits);
 
-  panel.append(header, list, footer);
+  panel.append(header, tabs, list, historyList, footer);
   panel.addEventListener("keydown", event => {
     if (event.key === "Escape") {
       event.preventDefault();
@@ -141,11 +226,40 @@ function renderPanel(): void {
       panel.removeAttribute("aria-hidden");
     }
     const list = panel.querySelector<HTMLElement>("#" + ELEMENT_IDS.questList);
-    if (list) renderQuestList(list, questState.getQuests());
+    const historyList = panel.querySelector<HTMLElement>("#" + ELEMENT_IDS.historyList);
+    const activeTab = panel.querySelector<HTMLButtonElement>("#" + ELEMENT_IDS.activeTab);
+    const historyTab = panel.querySelector<HTMLButtonElement>("#" + ELEMENT_IDS.historyTab);
+
+    if (list && historyList && activeTab && historyTab) {
+      const showHistory = selectedTab === "history";
+      activeTab.setAttribute("aria-selected", String(!showHistory));
+      historyTab.setAttribute("aria-selected", String(showHistory));
+      activeTab.tabIndex = showHistory ? -1 : 0;
+      historyTab.tabIndex = showHistory ? 0 : -1;
+      list.hidden = showHistory;
+      historyList.hidden = !showHistory;
+      renderQuestList(list, questState.getQuests());
+      renderQuestHistory(
+        historyList,
+        questState.getQuestHistory(),
+        questState.getState().historyStatus,
+      );
+    }
     const count = panel.querySelector<HTMLElement>("#" + ELEMENT_IDS.activeCountBadge);
     if (count) count.textContent = `${questState.activeCount} active`;
     const status = panel.querySelector<HTMLElement>(".qf-status-line");
-    if (status) status.textContent = buttonState.mode === "loading" ? "Starting automation…" : "Quest progress updates appear here while automation runs.";
+    if (status) {
+      const { historyStatus } = questState.getState();
+      status.textContent = selectedTab === "history"
+        ? historyStatus === "ready"
+          ? "History is stored locally for this Discord account in this browser."
+          : historyStatus === "loading"
+            ? "Detecting the current Discord account…"
+            : "History is unavailable until Discord account detection succeeds."
+        : buttonState.mode === "loading"
+          ? "Starting automation…"
+          : "Quest progress updates appear here while automation runs.";
+    }
     return;
   }
   closePanel(false);
@@ -177,10 +291,12 @@ export function togglePanel(): void {
 export function initPanel(): void {
   unsubscribe?.();
   unsubscribe = questState.subscribe(renderPanel);
+  requestQuestAccount();
   renderPanel();
 }
 
 export function destroyPanel(): void {
+  selectedTab = "active";
   cancelClose();
   unsubscribe?.();
   unsubscribe = null;
