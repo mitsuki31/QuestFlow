@@ -8,7 +8,7 @@ async function resolveAccount(): Promise<void> {
     const accountId = webpack ? getCurrentAccountId(webpack) : null;
     sendUpdate("QUEST_ACCOUNT", { accountId });
   } catch (error) {
-    console.error("QuestFlow: Failed to resolve Discord account.", error);
+    console.error("[QuestFlow] Failed to resolve Discord account.", error);
     sendUpdate("QUEST_ACCOUNT", { accountId: null });
   }
 }

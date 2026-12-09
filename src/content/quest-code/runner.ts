@@ -98,21 +98,21 @@ export async function runQuestCode(webpackRequire: WebpackRequire): Promise<void
   }
 
   if (discordWindow.__QUEST_RUNNING) {
-    console.warn("QuestFlow: Quest automation is already running.");
+    console.warn("[QuestFlow] Quest automation is already running.");
     return;
   }
 
   discordWindow.__QUEST_RUNNING = true;
 
   try {
-    console.info(`QuestFlow: Initializing... (v${version})`);
+    console.info(`[QuestFlow] Initializing... (v${version})`);
 
     let stores: QuestStores;
     try {
       stores = await withRetry(() => loadStores(webpackRequire));
     } catch (error) {
       console.error(
-        "QuestFlow: Required Discord modules were not found.",
+        "[QuestFlow] Required Discord modules were not found.",
         error,
       );
       return;
@@ -124,7 +124,7 @@ export async function runQuestCode(webpackRequire: WebpackRequire): Promise<void
 
     if (activeQuests.length === 0) {
       console.info(
-        "QuestFlow: You don't have any uncompleted active quests!",
+        "[QuestFlow] You don't have any uncompleted active quests!",
       );
       return;
     }
@@ -136,14 +136,14 @@ export async function runQuestCode(webpackRequire: WebpackRequire): Promise<void
         questStates.push(initializeQuestState(quest));
       } catch (error) {
         console.error(
-          `QuestFlow: Failed to initialize quest ${quest.id}.`,
+          `[QuestFlow] Failed to initialize quest ${quest.id}.`,
           error,
         );
       }
     }
 
     if (questStates.length === 0) {
-      console.warn("QuestFlow: No supported active quests could be initialized.");
+      console.warn("[QuestFlow] No supported active quests could be initialized.");
       return;
     }
 
@@ -188,7 +188,7 @@ export async function runQuestCode(webpackRequire: WebpackRequire): Promise<void
     });
     console.groupEnd();
   } catch (error) {
-    console.error("QuestFlow: Unexpected error during quest automation.", error);
+    console.error("[QuestFlow] Unexpected error during quest automation.", error);
   } finally {
     discordWindow.__QUEST_RUNNING = false;
   }

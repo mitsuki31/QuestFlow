@@ -170,7 +170,7 @@ export function loadStores(webpackRequire: WebpackRequire): QuestStores | null {
     } satisfies QuestStores;
   } catch (error) {
     console.error(
-      "QuestFlow: Failed to load Discord modules.",
+      "[QuestFlow] Failed to load Discord modules.",
       error,
     );
 
@@ -222,7 +222,7 @@ export async function processVideoStep(
         });
       } catch (finalError) {
         console.warn(
-          `QuestFlow: Final video progress update failed for ${quest.id}.`,
+          `[QuestFlow] Final video progress update failed for ${quest.id}.`,
           finalError,
         );
       }
@@ -232,7 +232,7 @@ export async function processVideoStep(
     return { ok: true };
   } catch (error) {
     console.error(
-      `QuestFlow: Video progress failed for ${quest.id}.`,
+      `[QuestFlow] Video progress failed for ${quest.id}.`,
       error,
     );
 
@@ -249,7 +249,7 @@ export async function processHeartbeatStep(
 
   if (taskType === "PLAY_ON_DESKTOP" && !state.applicationId) {
     const error = new Error(`Missing application ID for ${quest.id} (${taskType}).`);
-    console.error(`QuestFlow: ${error.message}`);
+    console.error(`[QuestFlow] ${error.message}`);
     return {
       ok: false,
       retryable: false,
@@ -302,7 +302,7 @@ export async function processHeartbeatStep(
       );
     } catch (terminalError) {
       console.warn(
-        `QuestFlow: Terminal heartbeat failed for ${quest.id}.`,
+        `[QuestFlow] Terminal heartbeat failed for ${quest.id}.`,
         terminalError,
       );
     }
@@ -318,7 +318,7 @@ export async function processHeartbeatStep(
     return { ok: true };
   } catch (error) {
     console.error(
-      `QuestFlow: Heartbeat failed for ${quest.id}.`,
+      `[QuestFlow] Heartbeat failed for ${quest.id}.`,
       error,
     );
 
