@@ -162,23 +162,40 @@ For streaming quests, you still need at least one other person in the voice chan
 
 ## Mobile Version Supported (Android)
 
-To use this extension on Android:
+To use this extension on Android, pick the guide that matches your browser.
+
+### Lemur Browser (Chromium-based)
 
 1. **Download this Extension** - Get the ZIP file from the latest release
 2. **Download Lemur Browser** - [Get it on Google Play](https://play.google.com/store/apps/details?id=com.lemurbrowser.exts)
 3. **Open Lemur Browser** and tap the **4 Squares Icon** (on the right side) → select **"Extensions"**
-4. **Enable Developer mode**, then tap **`+ (from .zip/crx/.user.js)`** and upload the extension file you downloaded
+4. **Enable Developer mode**, then tap **`+ (from .zip/crx/.user.js)`** and select the extension file you downloaded
 5. **Open the Discord Quests Page**: [Quest](https://discord.com/quest-home)
    - Accept at least one quest
-   - Select **"Playing on Desktop"**
-   - Then **REFRESH** the page
-6. A **`Run Quests`** button should appear - tap it and you're all set!
+   - Select **"Playing on Desktop"** (when accepting **Playing Games** quest)
+6. Tap **`Run Quests`** button and just wait!
    - If the button doesn't appear, try refreshing the quest page again
 
 > [!NOTE]  
 > The setup above is for **Lemur Browser** because of its Chromium extension support.
 >
-> You can use **Firefox Nightly** if you want using it in Firefox-based browser.
+> You can use **Firefox Nightly** if you prefer a Firefox-based browser - see the guide below.
+
+### Firefox Nightly for Developers (Firefox-based)
+
+> [!NOTE]  
+> This guide only applies to **Firefox Nightly** on Android. Firefox Stable, Beta, and ESR do not allow installing unsigned extensions from a file.
+
+1. **Download the Firefox extension** - Get the `-firefox` ZIP file from the [latest release](https://github.com/mitsuki31/QuestFlow/releases/latest)
+2. **Download Firefox Nightly** - [Get it on Google Play](https://play.google.com/store/apps/details?id=org.mozilla.fenix)
+3. **Enable the installation option** - Go to **Settings → About Firefox** and tap the Firefox logo 5 times in quick succession
+4. **Install the extension** - Go back to the **Settings** main menu, tap **Install Extension from File**, select the ZIP file you downloaded, then confirm with **Add** and **OK**
+5. **Check the extension list** - Find QuestFlow in the **Extensions** menu or on the `about:addons` page
+6. **Open the Discord Quests Page**: [Quest](https://discord.com/quest-home)
+   - Accept at least one quest
+   - Select **"Playing on Desktop"** (when accepting **Playing Games** quest)
+7. Tap **`Run Quests`** button and just wait!
+   - If the button doesn't appear, try refreshing the quest page again
 
 ---
 
