@@ -21,20 +21,23 @@ export async function waitForWebpack(): Promise<WebpackRequire | null> {
 
     try {
       const originalJQuery = discordWindow.$;
+      let webpackRequire: WebpackRequire | undefined;
 
-      delete discordWindow.$;
+      try {
+        delete discordWindow.$;
 
-      const webpackRequire =
-        discordWindow.webpackChunkdiscord_app.push([
-          [Symbol()],
-          {},
-          (require: unknown) => require,
-        ]) as WebpackRequire;
+        webpackRequire =
+          discordWindow.webpackChunkdiscord_app.push([
+            [Symbol()],
+            {},
+            (require: unknown) => require,
+          ]) as WebpackRequire;
 
-      discordWindow.webpackChunkdiscord_app.pop();
-
-      if (originalJQuery) {
-        discordWindow.$ = originalJQuery;
+        discordWindow.webpackChunkdiscord_app.pop();
+      } finally {
+        if (originalJQuery !== undefined) {
+          discordWindow.$ = originalJQuery;
+        }
       }
 
       if (
