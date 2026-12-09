@@ -1,0 +1,80 @@
+import type { QuestHistoryEntry, QuestHistoryStatus } from "../../types";
+
+const dateFormatter = new Intl.DateTimeFormat(undefined, {
+  dateStyle: "medium",
+  timeStyle: "short",
+});
+
+function createMessage(titleText: string, descriptionText: string): HTMLElement {
+  const message = document.createElement("div");
+  message.className = "qf-empty-state qf-history-empty";
+
+  const title = document.createElement("strong");
+  title.textContent = titleText;
+
+  const description = document.createElement("p");
+  description.textContent = descriptionText;
+
+  message.append(title, description);
+  return message;
+}
+
+function renderEmptyState(
+  container: HTMLElement,
+  status: QuestHistoryStatus,
+): void {
+  if (status === "loading") {
+    container.replaceChildren(createMessage(
+      "Detecting your Discord account…",
+      "History will appear once QuestFlow identifies the active account.",
+    ));
+    return;
+  }
+
+  if (status === "unavailable") {
+    container.replaceChildren(createMessage(
+      "History unavailable",
+      "QuestFlow could not identify the current Discord account. Active quests still work, but new history will not be recorded.",
+    ));
+    return;
+  }
+
+  container.replaceChildren(createMessage(
+    "No quest history yet",
+    "Quests completed by QuestFlow will appear here with their completion time.",
+  ));
+}
+
+export function renderQuestHistory(
+  container: HTMLElement,
+  entries: readonly QuestHistoryEntry[],
+  status: QuestHistoryStatus,
+): void {
+  if (status !== "ready" || entries.length === 0) {
+    renderEmptyState(container, status);
+    return;
+  }
+
+  const items = entries.map(entry => {
+    const item = document.createElement("article");
+    item.className = "qf-history-item";
+    item.dataset.questId = entry.id;
+
+    const name = document.createElement("div");
+    name.className = "qf-history-name";
+    name.textContent = entry.name;
+    name.title = entry.name;
+
+    const completedAt = new Date(entry.completedAt);
+    const time = document.createElement("time");
+    time.className = "qf-history-time";
+    time.dateTime = completedAt.toISOString();
+    time.textContent = dateFormatter.format(completedAt);
+    time.title = completedAt.toLocaleString();
+
+    item.append(name, time);
+    return item;
+  });
+
+  container.replaceChildren(...items);
+}
