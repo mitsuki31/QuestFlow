@@ -55,7 +55,12 @@ export function renderQuestHistory(
     return;
   }
 
-  const items = entries.map(entry => {
+  const items: HTMLElement[] = [];
+
+  for (const entry of entries) {
+    const completedAt = new Date(entry.completedAt);
+    if (Number.isNaN(completedAt.getTime())) continue;
+
     const item = document.createElement("article");
     item.className = "qf-history-item";
     item.dataset.questId = entry.id;
@@ -65,7 +70,6 @@ export function renderQuestHistory(
     name.textContent = entry.name;
     name.title = entry.name;
 
-    const completedAt = new Date(entry.completedAt);
     const time = document.createElement("time");
     time.className = "qf-history-time";
     time.dateTime = completedAt.toISOString();
@@ -73,8 +77,13 @@ export function renderQuestHistory(
     time.title = completedAt.toLocaleString();
 
     item.append(name, time);
-    return item;
-  });
+    items.push(item);
+  }
+
+  if (items.length === 0) {
+    renderEmptyState(container, status);
+    return;
+  }
 
   container.replaceChildren(...items);
 }

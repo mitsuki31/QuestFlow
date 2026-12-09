@@ -157,12 +157,14 @@ function createPanel(): HTMLElement {
   list.className = "qf-quest-list";
   list.setAttribute("role", "tabpanel");
   list.setAttribute("aria-labelledby", ELEMENT_IDS.activeTab);
+  list.tabIndex = 0;
 
   const historyList = createElement("div");
   historyList.id = ELEMENT_IDS.historyList;
   historyList.className = "qf-quest-list qf-history-list";
   historyList.setAttribute("role", "tabpanel");
   historyList.setAttribute("aria-labelledby", ELEMENT_IDS.historyTab);
+  historyList.tabIndex = 0;
   historyList.hidden = selectedTab !== "history";
 
   const footer = createElement("footer");
@@ -238,12 +240,15 @@ function renderPanel(): void {
       historyTab.tabIndex = showHistory ? 0 : -1;
       list.hidden = showHistory;
       historyList.hidden = !showHistory;
-      renderQuestList(list, questState.getQuests());
-      renderQuestHistory(
-        historyList,
-        questState.getQuestHistory(),
-        questState.getState().historyStatus,
-      );
+      if (showHistory) {
+        renderQuestHistory(
+          historyList,
+          questState.getQuestHistory(),
+          questState.getState().historyStatus,
+        );
+      } else {
+        renderQuestList(list, questState.getQuests());
+      }
     }
     const count = panel.querySelector<HTMLElement>("#" + ELEMENT_IDS.activeCountBadge);
     if (count) count.textContent = `${questState.activeCount} active`;
@@ -288,10 +293,15 @@ export function togglePanel(): void {
   setPanelExpanded(!questState.getState().isPanelExpanded);
 }
 
-export function initPanel(): void {
+export function initPanel(forceAccountProbe = false): void {
   unsubscribe?.();
   unsubscribe = questState.subscribe(renderPanel);
-  requestQuestAccount();
+  if (
+    forceAccountProbe
+    || questState.getState().historyStatus === "loading"
+  ) {
+    requestQuestAccount();
+  }
   renderPanel();
 }
 

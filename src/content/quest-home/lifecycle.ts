@@ -59,7 +59,7 @@ export function init(): void {
   isInitialized = true;
   injectStyles();
   createQuestButton();
-  if (isQuestHomeOrQuests()) initPanel();
+  if (isQuestHomeOrQuests()) initPanel(true);
   watchRouteChanges();
   window.addEventListener("message", handleWindowMessage);
   document.addEventListener("keydown", onKeyDown);

@@ -3,6 +3,7 @@ import type { QuestHistoryEntry, QuestListItem } from "../../types";
 
 export const QUEST_HISTORY_STORAGE_KEY = "questflow.questHistory";
 const MAX_HISTORY_ENTRIES = 100;
+const MAX_DATE_MS = 8.64e15;
 let hasWarnedAboutStorage = false;
 
 interface HistoryStore {
@@ -34,6 +35,7 @@ function isHistoryEntry(value: unknown): value is QuestHistoryEntry {
     && typeof entry.completedAt === "number"
     && Number.isFinite(entry.completedAt)
     && entry.completedAt > 0
+    && entry.completedAt <= MAX_DATE_MS
   );
 }
 
@@ -103,7 +105,10 @@ function mergeHistory(
   const byId = new Map<string, QuestHistoryEntry>();
   for (const group of groups) {
     for (const entry of group) {
-      if (!byId.has(entry.id)) byId.set(entry.id, entry);
+      const existing = byId.get(entry.id);
+      if (!existing || entry.completedAt < existing.completedAt) {
+        byId.set(entry.id, entry);
+      }
     }
   }
 
@@ -125,7 +130,7 @@ export function recordQuestCompletions(
   if (!isDiscordSnowflake(accountId)) return [...history];
 
   const ids = new Set(history.map(entry => entry.id));
-  const additions: QuestHistoryEntry[] = [];
+  const candidates: QuestListItem[] = [];
 
   for (const quest of quests) {
     if (
@@ -140,20 +145,30 @@ export function recordQuestCompletions(
     ) continue;
 
     ids.add(quest.id);
-    additions.push({
-      id: quest.id,
-      name: quest.name,
-      completedAt: Date.now(),
-    });
+    candidates.push(quest);
   }
 
-  if (additions.length === 0) return [...history];
+  if (candidates.length === 0) return [...history];
 
+  // Read before assigning timestamps so another tab's earlier completion wins.
   const store = readHistoryStore();
   const storedHistory = store.accounts[accountId] ?? [];
-  const nextHistory = mergeHistory(additions, history, storedHistory);
-  store.accounts[accountId] = nextHistory;
-  writeHistoryStore(store);
+  const storedIds = new Set(storedHistory.map(entry => entry.id));
+  const completedAt = Date.now();
+  const additions = candidates
+    .filter(quest => !storedIds.has(quest.id))
+    .map(quest => ({
+      id: quest.id,
+      name: quest.name,
+      completedAt,
+    }));
+
+  const nextHistory = mergeHistory(storedHistory, history, additions);
+
+  if (additions.length > 0) {
+    store.accounts[accountId] = nextHistory;
+    writeHistoryStore(store);
+  }
 
   return nextHistory;
 }
