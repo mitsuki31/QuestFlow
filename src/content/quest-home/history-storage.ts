@@ -1,14 +1,19 @@
+import { QUEST_HISTORY_MAX_DATE_MS, QUEST_HISTORY_MAX_ENTRIES, QUEST_HISTORY_STORAGE_KEY } from "../../constants";
 import { isDiscordSnowflake } from "../../shared/account";
-import type { QuestHistoryEntry, QuestListItem } from "../../types";
+import type { DiscordSnowflake, QuestHistoryEntry, QuestListItem } from "../../types";
 
-export const QUEST_HISTORY_STORAGE_KEY = "questflow.questHistory";
-const MAX_HISTORY_ENTRIES = 100;
-const MAX_DATE_MS = 8.64e15;
 let hasWarnedAboutStorage = false;
 
-interface HistoryStore {
+export interface RawHistoryStore {
+  version?: unknown;
+  accounts?: unknown;
+}
+
+export interface HistoryStore extends Required<RawHistoryStore> {
   version: 1;
-  accounts: Record<string, QuestHistoryEntry[]>;
+  accounts: {
+    [snowflake: DiscordSnowflake]: QuestHistoryEntry[];
+  };
 }
 
 function createEmptyStore(): HistoryStore {
@@ -19,7 +24,8 @@ function warnAboutStorage(error: unknown): void {
   if (hasWarnedAboutStorage) return;
   hasWarnedAboutStorage = true;
   console.warn(
-    "QuestFlow: Quest history storage is unavailable or unreadable; using in-memory history for this page.",
+    "[QuestFlow] Quest history storage is unavailable or unreadable; " +
+    "using in-memory history for this page.",
     error,
   );
 }
@@ -29,13 +35,13 @@ function isHistoryEntry(value: unknown): value is QuestHistoryEntry {
   const entry = value as Partial<QuestHistoryEntry>;
   return (
     typeof entry.id === "string"
-    && entry.id.length > 0
-    && typeof entry.name === "string"
-    && entry.name.length > 0
-    && typeof entry.completedAt === "number"
-    && Number.isFinite(entry.completedAt)
-    && entry.completedAt > 0
-    && entry.completedAt <= MAX_DATE_MS
+      && entry.id.length > 0
+      && typeof entry.name === "string"
+      && entry.name.length > 0
+      && typeof entry.completedAt === "number"
+      && Number.isFinite(entry.completedAt)
+      && entry.completedAt > 0
+      && entry.completedAt <= QUEST_HISTORY_MAX_DATE_MS
   );
 }
 
@@ -53,7 +59,7 @@ function sanitizeEntries(value: unknown): QuestHistoryEntry[] {
       name: candidate.name,
       completedAt: candidate.completedAt,
     });
-    if (entries.length === MAX_HISTORY_ENTRIES) break;
+    if (entries.length >= QUEST_HISTORY_MAX_ENTRIES) break;
   }
 
   return entries;
@@ -71,8 +77,8 @@ function readHistoryStore(): HistoryStore {
     if (candidate.version !== 1) return createEmptyStore();
     if (
       typeof candidate.accounts !== "object"
-      || candidate.accounts === null
-      || Array.isArray(candidate.accounts)
+        || candidate.accounts === null
+        || Array.isArray(candidate.accounts)
     ) return createEmptyStore();
 
     const store = createEmptyStore();
@@ -114,7 +120,7 @@ function mergeHistory(
 
   return [...byId.values()]
     .sort((a, b) => b.completedAt - a.completedAt)
-    .slice(0, MAX_HISTORY_ENTRIES);
+    .slice(0, QUEST_HISTORY_MAX_ENTRIES);
 }
 
 export function loadQuestHistory(accountId: string): QuestHistoryEntry[] {
@@ -135,13 +141,13 @@ export function recordQuestCompletions(
   for (const quest of quests) {
     if (
       typeof quest !== "object"
-      || quest === null
-      || quest.completed !== true
-      || typeof quest.id !== "string"
-      || quest.id.length === 0
-      || typeof quest.name !== "string"
-      || quest.name.length === 0
-      || ids.has(quest.id)
+        || quest === null
+        || quest.completed !== true
+        || typeof quest.id !== "string"
+        || quest.id.length === 0
+        || typeof quest.name !== "string"
+        || quest.name.length === 0
+        || ids.has(quest.id)
     ) continue;
 
     ids.add(quest.id);
