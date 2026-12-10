@@ -38,6 +38,7 @@ function isHistoryEntry(value: unknown): value is QuestHistoryEntry {
       && entry.id.length > 0
       && typeof entry.name === "string"
       && entry.name.length > 0
+      && (typeof entry.taskType === "undefined" || typeof entry.taskType === "string")
       && typeof entry.completedAt === "number"
       && Number.isFinite(entry.completedAt)
       && entry.completedAt > 0
@@ -58,6 +59,11 @@ function sanitizeEntries(value: unknown): QuestHistoryEntry[] {
       id: candidate.id,
       name: candidate.name,
       completedAt: candidate.completedAt,
+      ...(
+        typeof candidate.taskType !== 'undefined'
+          ? { taskType: candidate.taskType }
+          : {}
+      ),
     });
     if (entries.length >= QUEST_HISTORY_MAX_ENTRIES) break;
   }
@@ -167,6 +173,11 @@ export function recordQuestCompletions(
       id: quest.id,
       name: quest.name,
       completedAt,
+      ...(
+        typeof quest.taskType !== "undefined"
+          ? { taskType: quest.taskType }
+          : {}
+      ),
     }));
 
   const nextHistory = mergeHistory(storedHistory, history, additions);

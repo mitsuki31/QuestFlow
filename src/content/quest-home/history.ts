@@ -1,4 +1,5 @@
 import type { QuestHistoryEntry, QuestHistoryStatus } from "../../types";
+import { badgeFor } from "./quest";
 
 const dateFormatter = new Intl.DateTimeFormat(undefined, {
   dateStyle: "medium",
@@ -65,10 +66,20 @@ export function renderQuestHistory(
     item.className = "qf-history-item";
     item.dataset.questId = entry.id;
 
+    const header = document.createElement("div");
+    header.className = "qf-history-header";
+
+    const badgeData = badgeFor(entry.taskType);
+    const badge = document.createElement("span");
+    badge.className = `qf-quest-badge qf-quest-badge--${badgeData.type}`;
+    badge.textContent = badgeData.label;
+
     const name = document.createElement("div");
     name.className = "qf-history-name";
     name.textContent = entry.name;
     name.title = entry.name;
+
+    header.append(badge, name);
 
     const time = document.createElement("time");
     time.className = "qf-history-time";
@@ -76,7 +87,7 @@ export function renderQuestHistory(
     time.textContent = dateFormatter.format(completedAt);
     time.title = completedAt.toLocaleString();
 
-    item.append(name, time);
+    item.append(header, time);
     items.push(item);
   }
 

@@ -21,6 +21,8 @@ function badgeFor(taskType?: string): { label: string; type: QuestBadgeType } {
   return taskType ? BADGES[taskType] ?? { label: "QUEST", type: "unknown" } : { label: "QUEST", type: "unknown" };
 }
 
+export { badgeFor };
+
 function percentageFor({ completed, progress, target }: QuestListItem): number {
   if (completed) return 100;
   if (!Number.isFinite(progress) || !Number.isFinite(target) || target <= 0) return 0;

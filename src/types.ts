@@ -153,6 +153,7 @@ export type DiscordSnowflake = `${bigint}` & {
 export interface QuestHistoryEntry {
   id: string;
   name: string;
+  taskType?: string;
   completedAt: number;
 }
 
