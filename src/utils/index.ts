@@ -1,3 +1,5 @@
+import { DISCORD_DOMAINS } from '../constants';
+
 export * from './quest';
 
 export function sleep(ms: number): Promise<void> {
@@ -42,4 +44,18 @@ export async function withRetry<T>(
   }
 
   throw lastError ?? new Error("[QuestFlow] Retry failed without producing a result");
+}
+
+export function isDiscordPageUrl(url: string | undefined): boolean {
+  if (!url) return false;
+
+  try {
+    const parsed = new URL(url);
+    return (
+      parsed.protocol === "https:"
+      && (DISCORD_DOMAINS as readonly string[]).includes(parsed.hostname)
+    );
+  } catch {
+    return false;
+  }
 }

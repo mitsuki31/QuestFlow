@@ -56,6 +56,11 @@ const entries = {
     format: "iife" as const,
   },
 
+  "account-code": {
+    entryPoints: [src("content", "account-code.ts")],
+    format: "iife" as const,
+  },
+
   "user-agent-override": {
     entryPoints: [src("userscript", "user-agent-override.ts")],
     format: "iife" as const,

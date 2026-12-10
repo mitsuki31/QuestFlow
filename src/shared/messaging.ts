@@ -1,17 +1,25 @@
-import type { QuestI, TaskType } from "../types";
+import { isDiscordSnowflake } from "./account";
+import type { QuestI, QuestMessage, TaskType } from "../types";
+
+let currentAccountId: string | null = null;
+
+export function setMessageAccountId(accountId: string | null): void {
+  currentAccountId = isDiscordSnowflake(accountId) ? accountId : null;
+}
 
 export function sendUpdate(
-  type: "QUEST_LIST" | "QUEST_UPDATE",
+  type: QuestMessage["type"],
   data: unknown,
 ): void {
-  window.postMessage(
-    {
-      prefix: "DISCORD_QUEST_COMPLETER",
-      type,
-      data,
-    },
-    "*",
-  );
+  const message: QuestMessage = {
+    prefix: "DISCORD_QUEST_COMPLETER",
+    type,
+    data,
+  };
+
+  if (currentAccountId !== null) message.accountId = currentAccountId;
+
+  window.postMessage(message, "*");
 }
 
 export function notifyUI(
