@@ -1,29 +1,89 @@
 import type { ModuleFilter, WebpackRequire } from "../types";
 
+const warnedLookupFailures = new Set<string>();
+
+function warnLookupFailure(message: string, error: unknown): void {
+  if (warnedLookupFailures.has(message)) return;
+
+  warnedLookupFailures.add(message);
+  console.warn(`[QuestFlow] ${message}`, error);
+}
+
 export function findModule<T>(
   webpackRequire: WebpackRequire,
   filter: ModuleFilter<T>,
 ): T | null {
-  for (const module of Object.values(webpackRequire.c)) {
-    const exports = module.exports;
+  for (const [moduleId, module] of Object.entries(webpackRequire.c)) {
+    let exports: unknown;
 
-    if (!exports || typeof exports !== "object") {
+    try {
+      exports = module.exports;
+    } catch (error) {
+      warnLookupFailure(
+        `Unable to read exports of Discord module ${moduleId}.`,
+        error,
+      );
+      continue;
+    }
+
+    if (
+      !exports
+      || (typeof exports !== "object" && typeof exports !== "function")
+    ) {
       continue;
     }
 
     const record = exports as Record<string, unknown>;
 
-    const candidates = [
-      record.A,
-      record.Ay,
-      record.ZP,
-      exports,
-    ];
+    let keys: string[];
 
-    for (const candidate of candidates) {
-      if (filter(candidate)) {
-        return candidate;
+    try {
+      keys = Object.getOwnPropertyNames(record);
+    } catch (error) {
+      warnLookupFailure(
+        `Unable to list exports of Discord module ${moduleId}.`,
+        error,
+      );
+      continue;
+    }
+
+    // Discord's webpack export suffixes vary by module and client version.
+    // Scan every export, including non-enumerable ES module keys, rather
+    // than relying on a fixed list of suffixes.
+    for (const key of keys) {
+      let candidate: unknown;
+
+      try {
+        candidate = record[key];
+      } catch (error) {
+        warnLookupFailure(
+          `Unable to read export ${key} of Discord module ${moduleId}.`,
+          error,
+        );
+        continue;
       }
+
+      try {
+        if (filter(candidate)) {
+          return candidate;
+        }
+      } catch (error) {
+        warnLookupFailure(
+          `Module filter failed for export ${key} of Discord module ${moduleId}.`,
+          error,
+        );
+      }
+    }
+
+    try {
+      if (filter(exports)) {
+        return exports;
+      }
+    } catch (error) {
+      warnLookupFailure(
+        `Module filter failed for Discord module ${moduleId} root.`,
+        error,
+      );
     }
   }
 

@@ -110,6 +110,8 @@ export interface QuestStores {
 }
 
 export interface WebpackRequire {
+	/** Discord's webpack require function, used to load a module by ID. */
+	(id: string | number): unknown;
 	c: Record<string, WebpackModule>;
 
 	[props: PropertyKey]: unknown;
