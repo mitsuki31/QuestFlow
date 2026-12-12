@@ -1,4 +1,5 @@
 import { ELECTRON_USER_AGENT } from "../constants";
+import { logger } from "../utils";
 
 (function() {
   try {
@@ -16,8 +17,8 @@ import { ELECTRON_USER_AGENT } from "../constants";
       configurable: true
     });
 
-    console.info('[QuestFlow] User-Agent override active:', ELECTRON_USER_AGENT);
+    logger.info('User-Agent override active:', { 'User-Agent': ELECTRON_USER_AGENT });
   } catch (error) {
-    console.error('[QuestFlow] Failed to override user agent:', error);
+    logger.error('Failed to override user agent:', error);
   }
 })();

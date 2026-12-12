@@ -1,6 +1,7 @@
 import { waitForCurrentAccountId } from "../discord/current-user";
 import { waitForWebpack } from "../discord/webpack";
 import { sendUpdate } from "../shared/messaging";
+import { logger } from "../utils";
 
 async function resolveAccount(): Promise<void> {
   try {
@@ -10,7 +11,7 @@ async function resolveAccount(): Promise<void> {
       : null;
     sendUpdate("QUEST_ACCOUNT", { accountId });
   } catch (error) {
-    console.error("[QuestFlow] Failed to resolve Discord account.", error);
+    logger.error("Failed to resolve Discord account.", error);
     sendUpdate("QUEST_ACCOUNT", { accountId: null });
   }
 }

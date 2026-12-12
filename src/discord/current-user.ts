@@ -1,6 +1,6 @@
 import { isDiscordSnowflake } from "../shared/account";
 import type { DiscordSnowflake, WebpackRequire } from "../types";
-import { sleep } from "../utils";
+import { logger, sleep } from "../utils";
 import { findModule } from "./modules";
 
 /**
@@ -110,8 +110,8 @@ export function getCurrentAccountId(
 
     if (!store) {
       if (!options.quiet) {
-        console.warn(
-          `[QuestFlow] Discord UserStore module was not found (${describeStoreLookup(webpackRequire)}).`,
+        logger.warn(
+          `Discord UserStore module was not found (${describeStoreLookup(webpackRequire)}).`,
         );
       }
       return null;
@@ -121,7 +121,7 @@ export function getCurrentAccountId(
 
     if (!isDiscordSnowflake(userId)) {
       if (!options.quiet) {
-        console.warn("[QuestFlow] Discord account ID was not available.");
+        logger.warn("Discord account ID was not available.");
       }
       return null;
     }
@@ -129,7 +129,7 @@ export function getCurrentAccountId(
     return userId;
   } catch (error) {
     if (!options.quiet) {
-      console.warn("[QuestFlow] Failed to resolve Discord account ID.", error);
+      logger.warn("Failed to resolve Discord account ID.", error);
     }
     return null;
   }
