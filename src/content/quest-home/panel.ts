@@ -40,8 +40,10 @@ function closePanel(restoreFocus: boolean): void {
   selectedTab = "active";
   const panel = getQuestPanel();
   if (!panel) return;
+
   removeOutsideListeners();
   cancelClose();
+
   panel.classList.remove("qf-panel--open");
   panel.classList.add("qf-panel--closing");
   panel.setAttribute("aria-hidden", "true");
@@ -100,13 +102,7 @@ function handleTabKeydown(event: KeyboardEvent): void {
   nextTab.focus();
 }
 
-function createPanel(): HTMLElement {
-  const panel = createElement("section");
-  panel.id = ELEMENT_IDS.panel;
-  panel.className = "qf-panel";
-  panel.setAttribute("role", "region");
-  panel.setAttribute("aria-labelledby", ELEMENT_IDS.panelTitle);
-
+function createPanelHeader(): HTMLElement {
   const header = createElement("header");
   header.id = ELEMENT_IDS.panelHeader;
   header.className = "qf-panel-header";
@@ -131,6 +127,10 @@ function createPanel(): HTMLElement {
   closeButton.addEventListener("click", () => setPanelExpanded(false, true));
   header.append(titleGroup, closeButton);
 
+  return header;
+}
+
+function createPanelTabs(): HTMLElement {
   const tabs = createElement("div");
   tabs.className = "qf-panel-tabs";
   tabs.setAttribute("role", "tablist");
@@ -153,6 +153,10 @@ function createPanel(): HTMLElement {
   tabs.addEventListener("keydown", handleTabKeydown);
   tabs.append(activeTab, historyTab);
 
+  return tabs;
+}
+
+function createPanelContent(): [HTMLDivElement, HTMLDivElement] {
   const list = createElement("div");
   list.id = ELEMENT_IDS.questList;
   list.className = "qf-quest-list";
@@ -168,6 +172,10 @@ function createPanel(): HTMLElement {
   historyList.tabIndex = 0;
   historyList.hidden = selectedTab !== "history";
 
+  return [list, historyList];
+}
+
+function createPanelFooter(): HTMLElement {
   const footer = createElement("footer");
   footer.id = ELEMENT_IDS.panelFooter;
   footer.className = "qf-panel-footer";
@@ -216,6 +224,8 @@ function createPanel(): HTMLElement {
     document.body.appendChild(textarea);
     textarea.select();
     try {
+      // `execCommand` is a deprecated method, but since using modern ClipboardAPI has failed,
+      // there is no other option other than using this legacy method as fallback.
       document.execCommand("copy");
       setStatusTemporarily("✔ Logs copied to clipboard.", statusColor.success);
     } catch {
@@ -243,6 +253,21 @@ function createPanel(): HTMLElement {
 
   credits.appendChild(contributor);
   footer.append(status, copyLogsButton, credits);
+
+  return footer;
+}
+
+function createPanel(): HTMLElement {
+  const panel = createElement("section");
+  panel.id = ELEMENT_IDS.panel;
+  panel.className = "qf-panel";
+  panel.setAttribute("role", "region");
+  panel.setAttribute("aria-labelledby", ELEMENT_IDS.panelTitle);
+
+  const header = createPanelHeader();
+  const tabs = createPanelTabs();
+  const [list, historyList] = createPanelContent();
+  const footer = createPanelFooter();
 
   panel.append(header, tabs, list, historyList, footer);
   panel.addEventListener("keydown", event => {
