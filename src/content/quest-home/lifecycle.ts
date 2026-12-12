@@ -7,6 +7,7 @@ import { stopWatchingRouteChanges, watchRouteChanges } from "./route-watcher";
 import { injectStyles, removeStyles } from "./styles";
 import { ELECTRON_UA_VERSIONS } from "../../constants";
 import { logger } from "../../utils";
+import { getVersion } from "../../utils/manifest";
 
 let isInitialized = false;
 let hasCheckedVersionDrift = false;
@@ -60,10 +61,16 @@ export function init(): void {
   isInitialized = true;
 
   injectStyles();
-  logger.info("QuestFlow content script initialized.");
+  const version = getVersion();
+  logger.info(`QuestFlow content script initialized (${
+    version ? `v${version}` : '<version_unknown>'
+  }).`);
 
   createQuestButton();
-  if (isQuestHomeOrQuests()) initPanel(true);
+  if (isQuestHomeOrQuests()) {
+    logger.info("Initiating QuestFlow panel...");
+    initPanel(true);
+  }
 
   watchRouteChanges();
   window.addEventListener("message", handleWindowMessage);
