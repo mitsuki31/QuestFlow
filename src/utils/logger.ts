@@ -35,6 +35,21 @@ function formatTime(timestamp: number): string {
   return `${pad(d.getDate())}/${pad(d.getMonth() + 1)} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
 }
 
+function serialize(data: unknown): unknown {
+  if (data instanceof Error) {
+    return { name: data.name, message: data.message, stack: data.stack };
+  }
+  return data;
+}
+
+function safeJson(data: unknown): string {
+  try {
+    return JSON.stringify(data);
+  } catch {
+    return String(data);
+  }
+}
+
 /**
  * In-memory structured logger shared across QuestFlow execution contexts.
  *
@@ -69,23 +84,30 @@ export class QuestLogger {
       timestamp: Date.now(),
       level,
       message,
-      ...(typeof context !== 'undefined' ? { context } : {}),
-      ...(typeof data !== 'undefined' ? { data } : {}),
+      ...(typeof context !== "undefined" ? { context } : {}),
+      ...(typeof data !== "undefined" ? { data: serialize(data) } : {}),
     };
 
     this.entries.push(entry);
-    while (this.entries.length >= this.maxEntries) {
+    if (this.entries.length > this.maxEntries) {
       this.entries.shift();
     }
 
     if (this.consoleEnabled) {
       const method = entry.level;
       const prefix = context ? `[${context}] ` : "";
-      // eslint-disable-next-line no-console
+      const isTTY = (globalThis.process && process?.stdout?.isTTY) ?? false;
+      let msg: string;
+
+      if (isTTY) {
+        msg = `\x1b[94m[QuestFlow]\x1b[0m ${prefix}${message}`;
+      } else {
+        msg = `%c[QuestFlow]%c ${prefix}${message}`;
+      }
+
       (console[method as keyof Console] as (...args: unknown[]) => void)(
-        `%c[QuestFlow]%c ${prefix}${message}`,
-        "color: #646cff; font-weight: 600;",
-        "",
+        msg,
+        ...(isTTY ? [] : ["color: #646cff; font-weight: 600;", ""]),
         ...(typeof data !== "undefined" ? [data] : []),
       );
     }
@@ -128,9 +150,9 @@ export class QuestLogger {
 
     const lines = this.entries.map(entry => {
       const time = formatTime(entry.timestamp);
-      const context = entry.context ? `::[${entry.context}] ` : " ";
-      const data = typeof entry.data !== 'undefined' ? ` ${JSON.stringify(entry.data)}` : "";
-      return `${time} ${entry.level.toUpperCase()}${context}${entry.message}${data}`;
+      const context = entry.context ? ` [${entry.context}]` : "";
+      const data = typeof entry.data !== "undefined" ? ` ${safeJson(entry.data)}` : "";
+      return `${time} ${entry.level.toUpperCase()}${context} ${entry.message}${data}`;
     });
     return lines.join("\n");
   }
@@ -142,4 +164,4 @@ export class QuestLogger {
 }
 
 /** Shared logger instance used across QuestFlow modules. */
-export const logger = new QuestLogger();
+export const logger = new QuestLogger({ minLevel: DEFAULT_MIN_LEVEL });
