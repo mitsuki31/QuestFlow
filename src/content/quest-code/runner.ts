@@ -7,7 +7,7 @@ import {
 } from "../../constants";
 import { sendUpdate, setMessageAccountId } from "../../shared/messaging";
 import type { WebpackRequire, NewWindowI, QuestStateI, QuestStores } from "../../types";
-import { sleep, withRetry } from "../../utils";
+import { sleep, withRetry, logger } from "../../utils";
 import { loadStores, processVideoStep, processHeartbeatStep } from "./processor";
 import { getActiveQuests, initializeQuestState } from "./state";
 
@@ -98,23 +98,20 @@ export async function runQuestCode(webpackRequire: WebpackRequire): Promise<void
   }
 
   if (discordWindow.__QUEST_RUNNING) {
-    console.warn("[QuestFlow] Quest automation is already running.");
+    logger.warn("Quest automation is already running.");
     return;
   }
 
   discordWindow.__QUEST_RUNNING = true;
 
   try {
-    console.info(`[QuestFlow] Initializing... (v${version})`);
+    logger.info(`Initializing... (v${version})`);
 
     let stores: QuestStores;
     try {
       stores = await withRetry(() => loadStores(webpackRequire));
     } catch (error) {
-      console.error(
-        "[QuestFlow] Required Discord modules were not found.",
-        error,
-      );
+      logger.error("Required Discord modules were not found.", error);
       return;
     }
 
@@ -123,9 +120,7 @@ export async function runQuestCode(webpackRequire: WebpackRequire): Promise<void
     const activeQuests = getActiveQuests(stores.questsStore);
 
     if (activeQuests.length === 0) {
-      console.info(
-        "[QuestFlow] You don't have any uncompleted active quests!",
-      );
+      logger.info("You don't have any uncompleted active quests!");
       return;
     }
 
@@ -135,15 +130,12 @@ export async function runQuestCode(webpackRequire: WebpackRequire): Promise<void
       try {
         questStates.push(initializeQuestState(quest));
       } catch (error) {
-        console.error(
-          `[QuestFlow] Failed to initialize quest ${quest.id}.`,
-          error,
-        );
+        logger.error(`Failed to initialize quest ${quest.id}.`, error);
       }
     }
 
     if (questStates.length === 0) {
-      console.warn("[QuestFlow] No supported active quests could be initialized.");
+      logger.warn("No supported active quests could be initialized.");
       return;
     }
 
@@ -160,16 +152,14 @@ export async function runQuestCode(webpackRequire: WebpackRequire): Promise<void
     );
 
     // Run the processes in parallel
-    console.group("[QuestFlow] Running Quests");
     const questResultsPromise = Promise.all(
       questStates
         .filter(state => !state.completed)
         .map((state, idx) => {
-          console.info(`[${idx + 1}] Quest <${state.quest.id}>: ${state.questName}`);
+          logger.info(`[${idx + 1}] Quest <${state.quest.id}>: ${state.questName}`);
           return processQuest(state, stores);
         })
     );
-    console.groupEnd();
     const questResults = await questResultsPromise;
 
     // Get total success and failed quests
@@ -177,18 +167,14 @@ export async function runQuestCode(webpackRequire: WebpackRequire): Promise<void
     const totalFailed = questResults.length - totalSuccess;
 
     // Quest results
-    console.groupCollapsed(
-      `[QuestFlow] Quest Results | ${totalSuccess} Success : ${totalFailed} Failed`
-    );
     questResults.forEach((result, idx) => {
-      console.info(
-        `[${idx + 1}] Quest <${result.quest.id}>: ${result.success ? '✓ Success' : '✕ Failed'}`
+      logger.info(
+        `[${idx + 1}] Quest <${result.quest.id}>: ${result.success ? "Success" : "Failed"}`,
       );
-      if (!result.success) console.error("  >", result.error);
+      if (!result.success) logger.error(`Quest ${result.quest.id} failed`, result.error);
     });
-    console.groupEnd();
   } catch (error) {
-    console.error("[QuestFlow] Unexpected error during quest automation.", error);
+    logger.error("Unexpected error during quest automation.", error);
   } finally {
     discordWindow.__QUEST_RUNNING = false;
   }

@@ -12,6 +12,7 @@ export const STYLESHEET = [
   ".qf-panel-footer{display:grid;gap:8px;border-top:1px solid var(--qf-border)}.qf-status-line,.qf-credits{color:var(--qf-text-secondary);font-size:11px}.qf-credits{width:fit-content}.qf-credits a{color:inherit;text-decoration:none}.qf-credits a:hover{color:var(--qf-text-primary);text-decoration:underline}@keyframes qf-spin{to{transform:rotate(360deg)}}@keyframes qf-complete-pulse{50%{box-shadow:0 0 0 6px rgba(59,165,92,0)}}.qf-quest-item--completing{animation:qf-complete-pulse 600ms ease-out}",
   "@media (max-width:479px){.qf-controls{right:16px;bottom:16px;left:16px}.qf-button{flex:1;justify-content:center}.qf-panel{position:fixed;right:0;bottom:0;left:0;width:auto;max-height:70vh;border-radius:var(--qf-radius) var(--qf-radius) 0 0;transform:translateY(100%)}.qf-panel--open{transform:translateY(0)}.qf-panel--closing{transform:translateY(100%)}}",
   "@media (prefers-reduced-motion:reduce){.qf-button,.qf-expand-btn,.qf-expand-btn__icon,.qf-panel,.qf-progress-fill,.qf-quest-item--completing{animation:none!important;transition:none!important}}",
+  ".qf-copy-logs-btn{padding:4px 8px;font-size:11px;min-height:auto}",
 ].join("\n");
 
 export function injectStyles(): void {

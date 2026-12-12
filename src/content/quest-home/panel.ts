@@ -1,4 +1,5 @@
 import { QF_AUTHORS } from "../../constants";
+import { logger } from "../../utils";
 
 import { requestQuestAccount } from "./account";
 import { ELEMENT_IDS } from "./constants";
@@ -175,6 +176,54 @@ function createPanel(): HTMLElement {
   status.className = "qf-status-line";
   status.textContent = "Quest progress updates appear here while automation runs.";
 
+  function setStatusTemporarily(message: string, color?: string, ms = 5000): void {
+    const original = status.textContent;
+    const originalColor = status.style.color;
+    status.textContent = message;
+    if (color) status.style.color = color;
+
+    setTimeout(() => {
+      status.textContent = original;
+      status.style.color = originalColor;
+    }, ms);
+  }
+
+  const statusColor = {
+    success: '#16A34A',
+    fail: '#DC2626'
+  } as const;
+
+  const copyLogsButton = createElement("button");
+  copyLogsButton.id = ELEMENT_IDS.copyLogsButton;
+  copyLogsButton.type = "button";
+  copyLogsButton.className = "qf-copy-logs-btn";
+  copyLogsButton.textContent = "Copy logs";
+  copyLogsButton.addEventListener("click", async () => {
+    const logs = logger.export("text");
+    try {
+      await navigator.clipboard.writeText(logs);
+      setStatusTemporarily("✔ Logs copied to clipboard.", statusColor.success);
+      return;
+    } catch {
+      // Fall through to textarea fallback.
+    }
+
+    // Create an invisible textarea as fallback method
+    const textarea = document.createElement("textarea");
+    textarea.value = logs;
+    textarea.style.position = "fixed";
+    textarea.style.opacity = "0";
+    document.body.appendChild(textarea);
+    textarea.select();
+    try {
+      document.execCommand("copy");
+      setStatusTemporarily("✔ Logs copied to clipboard.", statusColor.success);
+    } catch {
+      setStatusTemporarily("✗ Failed to copy logs.", statusColor.fail);
+    }
+    document.body.removeChild(textarea);
+  });
+
   const credits = createElement("div");
   credits.className = "qf-credits";
   credits.append("Inspired by ");
@@ -191,8 +240,9 @@ function createPanel(): HTMLElement {
   contributor.target = "_blank";
   contributor.rel = "noopener noreferrer";
   contributor.innerHTML = `<b>${QF_AUTHORS[1].name}</b>`;
+
   credits.appendChild(contributor);
-  footer.append(status, credits);
+  footer.append(status, copyLogsButton, credits);
 
   panel.append(header, tabs, list, historyList, footer);
   panel.addEventListener("keydown", event => {

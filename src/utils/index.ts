@@ -1,6 +1,7 @@
 import { DISCORD_DOMAINS } from '../constants';
 
 export * from './quest';
+export * from './logger';
 
 export function sleep(ms: number): Promise<void> {
   return new Promise(resolve => setTimeout(resolve, ms));
