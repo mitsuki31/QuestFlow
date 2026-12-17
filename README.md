@@ -20,10 +20,17 @@ QuestFlow is a browser extension that automates supported Discord quests. Start 
 
 ## Features
 
+| Active Quests | History Quests |
+| --- | --- |
+| ![Active quests](./docs/overview-1.png) | ![History quests](./docs/overview-2.png) |
+
 - Concurrent quest processing, allowing multiple selected quests to run simultaneously.
 - Improved processing logic, error handling, and overall reliability.
 - Reorganized project structure with clearer separation of responsibilities, making future development and maintenance easier.
 - Featured floating controls with an expandable quest panel, live progress updates, quest-type badges, and author credits.
+- Structured diagnostic logging with bounded in-memory retention and JSON/text export for troubleshooting.
+- Extension version logging during content-script initialization to make version-specific issues easier to diagnose.
+- **Copy logs** button in the quest panel, with a clipboard fallback and success/failure status feedback.
 
 ## About This Project
 
@@ -45,6 +52,10 @@ This extension hooks into Discord's quest system and automatically completes the
 - Activity playing (`PLAY_ACTIVITY`)
 
 The extension spoofs your user-agent to make Discord think you're using the desktop app, which is required for some quest types to work properly. It processes supported active quests concurrently.
+
+### Extension Workflow
+
+![QuestFlow workflow](./docs/workflow.svg)
 
 ## Supported Browsers
 
@@ -135,8 +146,9 @@ The generated ZIP archive will be saved in the `dist/` directory.
 3. Look for the **"Run Quests"** button in the bottom-right corner
 4. Click **Run Quests** to start automation
 5. Use the adjacent chevron button to open the quest panel and view quest progress and credits
+6. Click **Copy logs** in the panel footer to copy recent diagnostic messages when troubleshooting
 
-The extension will automatically detect all your active quests and start processing them simultaneously.
+The extension will automatically detect all your active quests and start processing them simultaneously. Diagnostic logs remain in memory and are not persisted or transmitted.
 
 ### Understanding panel progress
 
@@ -157,6 +169,7 @@ The extension uses advanced techniques:
 - **Quest processing**: Runs supported active quests concurrently and reports their progress to the panel
 - **API spoofing**: Intercepts quest progress updates and sends fake data
 - **Smart detection**: Filters quests by expiration and completion status
+- **Structured diagnostics**: Records quest automation and content-script events in bounded in-memory logs, including the extension version at startup; the panel can export its local diagnostics as plain text
 
 For streaming quests, you still need at least one other person in the voice channel - the extension can't fake that part.
 
