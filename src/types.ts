@@ -1,9 +1,12 @@
 export type NewWindowI = typeof window & {
+
 	$?: Record<string, any> | undefined;
 	__QUEST_VERSION?: string | undefined;
 	__QUEST_RUNNING?: boolean | undefined;
 	webpackChunkdiscord_app?: WebpackChunk | undefined;
 };
+
+import type { LogEntry } from "./utils/logger";
 
 export type TaskType = typeof import("./constants").SUPPORTED_TASKS[number];
 
@@ -136,7 +139,8 @@ export interface WebpackModule {
 export type SupportedQuestMessage =
   | QuestListMessage
   | QuestUpdateMessage
-  | QuestAccountMessage;
+  | QuestAccountMessage
+  | QuestLogMessage;
 
 /**
  * A Discord snowflake (account ID), represented as a string
@@ -182,6 +186,7 @@ export interface QuestListItem {
   target: number;
   completed: boolean;
   taskType?: string;
+  status?: "queued" | "running" | "completed" | "failed";
 }
 
 export type QuestBadgeType = "video" | "play" | "stream" | "activity" | "unknown";
@@ -193,11 +198,12 @@ export interface QuestUpdateData {
   target: number;
   completed: boolean;
   taskType?: string;
+  status?: "queued" | "running" | "completed" | "failed";
 }
 
 export interface QuestMessage {
   prefix: "DISCORD_QUEST_COMPLETER";
-  type: "QUEST_LIST" | "QUEST_UPDATE" | "QUEST_ACCOUNT";
+  type: "QUEST_LIST" | "QUEST_UPDATE" | "QUEST_ACCOUNT" | "QUEST_LOG";
   data: unknown;
   accountId?: string | undefined;
 }
@@ -215,4 +221,9 @@ export interface QuestUpdateMessage extends QuestMessage {
 export interface QuestAccountMessage extends QuestMessage {
   type: "QUEST_ACCOUNT";
   data: { accountId: string | null; };
+}
+
+export interface QuestLogMessage extends QuestMessage {
+  type: "QUEST_LOG";
+  data: LogEntry[];
 }
