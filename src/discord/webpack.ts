@@ -1,13 +1,13 @@
 import type { WebpackRequire, NewWindowI } from "../types";
 import { QUEST_MAX_ATTEMPTS, QUEST_CHECK_INTERVAL } from "../constants";
-import { sleep } from "../utils";
+import { logger, sleep } from "../utils";
 
 export async function waitForWebpack(): Promise<WebpackRequire | null> {
   let attempts = 0;
 
   while (attempts <= QUEST_MAX_ATTEMPTS) {
     if (attempts >= QUEST_MAX_ATTEMPTS) {
-      console.error("[QuestFlow] Unable to locate Discord webpack runtime.");
+      logger.error("Unable to locate Discord webpack runtime.");
       return null;
     }
 
@@ -54,7 +54,7 @@ export async function waitForWebpack(): Promise<WebpackRequire | null> {
       attempts++;
 
       if (attempts >= QUEST_MAX_ATTEMPTS) {
-        console.error("[QuestFlow] Failed to access webpack runtime.", error);
+        logger.error("Failed to access webpack runtime.", error);
         return null;
       }
 

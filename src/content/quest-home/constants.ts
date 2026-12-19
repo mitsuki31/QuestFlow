@@ -13,6 +13,7 @@ export const ELEMENT_IDS = {
   closeButton: "DiscordQuestCloseButton",
   statusLine: "DiscordQuestStatusLine",
   activeCountBadge: "DiscordQuestActiveCountBadge",
+  copyLogsButton: "DiscordQuestCopyLogsButton",
 } as const;
 
 export const STYLE_ID = "qf-styles";

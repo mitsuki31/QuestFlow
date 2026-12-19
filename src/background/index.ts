@@ -1,6 +1,8 @@
 import type { NewWindowI } from "../types";
 import { isDiscordPageUrl } from "../utils";
 
+const SUCCESS = !0, FAIL = !1;
+
 chrome.runtime.onInstalled.addListener(() => {
   console.info("QuestFlow extension installed");
 });
@@ -11,7 +13,7 @@ chrome.runtime.onMessage.addListener(function (request, sender, sendResponse) {
   // :: getVersion
   if (request.action === "getVersion") {
     sendResponse({ version: manifest.version });
-    return true;  // Success
+    return SUCCESS;
   }
 
   // :: resolveQuestAccount
@@ -20,7 +22,7 @@ chrome.runtime.onMessage.addListener(function (request, sender, sendResponse) {
 
     if (tabId == null || !isDiscordPageUrl(sender.tab?.url)) {
       sendResponse({ success: false, error: "Invalid Discord tab" });
-      return false;
+      return FAIL;
     }
 
     chrome.scripting.executeScript({
@@ -34,9 +36,10 @@ chrome.runtime.onMessage.addListener(function (request, sender, sendResponse) {
       .catch(function (error) {
         console.error("Error injecting account code:", error);
         sendResponse({ success: false, error: error.message });
-      });
+      })
+    ;
 
-    return true;
+    return SUCCESS;
   }
 
   // :: executeQuestCode
@@ -71,9 +74,9 @@ chrome.runtime.onMessage.addListener(function (request, sender, sendResponse) {
       console.error("No tab ID found:", sender);
       sendResponse({ success: false, error: "No tab ID found" });
 
-      return false;  // Error
+      return FAIL;
     }
   }
 
-  return true;  // Success
+  return SUCCESS;
 });

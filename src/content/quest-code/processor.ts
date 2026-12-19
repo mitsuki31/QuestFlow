@@ -11,7 +11,7 @@ import type {
 import { findModule } from "../../discord/modules";
 import { getCurrentAccountId } from "../../discord/current-user";
 import { notifyUI } from "../../shared/messaging";
-import { questUrl, sleep } from "../../utils";
+import { logger, questUrl, sleep } from "../../utils";
 import { getChannelId } from "./state";
 
 export type StepResult =
@@ -169,10 +169,7 @@ export function loadStores(webpackRequire: WebpackRequire): QuestStores | null {
       ...(accountId !== null ? { accountId } : {}),
     } satisfies QuestStores;
   } catch (error) {
-    console.error(
-      "[QuestFlow] Failed to load Discord modules.",
-      error,
-    );
+    logger.error("Failed to load Discord modules.", error);
 
     return null;
   }
@@ -221,20 +218,14 @@ export async function processVideoStep(
           body: { timestamp: secondsNeeded },
         });
       } catch (finalError) {
-        console.warn(
-          `[QuestFlow] Final video progress update failed for ${quest.id}.`,
-          finalError,
-        );
+        logger.warn(`Final video progress update failed for ${quest.id}.`, finalError);
       }
     }
 
     notifyUI(quest, state.taskType, secondsNeeded, secondsNeeded, true);
     return { ok: true };
   } catch (error) {
-    console.error(
-      `[QuestFlow] Video progress failed for ${quest.id}.`,
-      error,
-    );
+    logger.error(`Video progress failed for ${quest.id}.`, error);
 
     return classifyStepError(error, `Video progress failed for ${quest.id}`);
   }
@@ -249,7 +240,7 @@ export async function processHeartbeatStep(
 
   if (taskType === "PLAY_ON_DESKTOP" && !state.applicationId) {
     const error = new Error(`Missing application ID for ${quest.id} (${taskType}).`);
-    console.error(`[QuestFlow] ${error.message}`);
+    logger.error(error.message);
     return {
       ok: false,
       retryable: false,
@@ -301,10 +292,7 @@ export async function processHeartbeatStep(
         }),
       );
     } catch (terminalError) {
-      console.warn(
-        `[QuestFlow] Terminal heartbeat failed for ${quest.id}.`,
-        terminalError,
-      );
+      logger.warn(`Terminal heartbeat failed for ${quest.id}.`, terminalError);
     }
 
     notifyUI(
@@ -317,10 +305,7 @@ export async function processHeartbeatStep(
 
     return { ok: true };
   } catch (error) {
-    console.error(
-      `[QuestFlow] Heartbeat failed for ${quest.id}.`,
-      error,
-    );
+    logger.error(`Heartbeat failed for ${quest.id}.`, error);
 
     return classifyStepError(error, `Heartbeat failed for ${quest.id}`);
   }

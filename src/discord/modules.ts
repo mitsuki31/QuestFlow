@@ -1,4 +1,5 @@
 import type { ModuleFilter, WebpackRequire } from "../types";
+import { logger } from "../utils";
 
 const warnedLookupFailures = new Set<string>();
 
@@ -6,7 +7,7 @@ function warnLookupFailure(message: string, error: unknown): void {
   if (warnedLookupFailures.has(message)) return;
 
   warnedLookupFailures.add(message);
-  console.warn(`[QuestFlow] ${message}`, error);
+  logger.warn(message, error);
 }
 
 export function findModule<T>(

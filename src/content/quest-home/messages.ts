@@ -1,4 +1,5 @@
 import { isDiscordSnowflake } from "../../shared/account";
+import { logger } from "../../utils";
 import { questState } from "./state";
 import type { QuestListItem, SupportedQuestMessage } from "../../types";
 
@@ -8,6 +9,7 @@ export function handleQuestMessage(
   switch (message.type) {
     case "QUEST_ACCOUNT": {
       if (message.data.accountId === null) {
+        logger.warn("Quest account detection failed.");
         questState.setQuestHistoryUnavailable();
       } else {
         questState.setQuestAccount(message.data.accountId);
@@ -16,11 +18,17 @@ export function handleQuestMessage(
     }
 
     case "QUEST_LIST": {
+      logger.info("Quest list received.", { count: message.data.length });
       questState.replaceQuests(message.data, message.accountId);
       break;
     }
 
     case "QUEST_UPDATE": {
+      logger.debug("Quest update.", {
+        id: message.data.id,
+        progress: message.data.progress,
+        target: message.data.target,
+      });
       const existing = questState.getState().quests.get(message.data.id);
       const nextQuest = { ...message.data };
       const taskType = message.data.taskType ?? existing?.taskType;

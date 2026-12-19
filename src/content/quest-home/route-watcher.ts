@@ -2,6 +2,7 @@ import { createQuestButton } from "./button";
 import { isQuestHomeOrQuests } from "./navigation";
 import { initPanel } from "./panel";
 import { reinitialize } from "./lifecycle";
+import { logger } from "../../utils";
 
 let previousUrl = window.location.href;
 let previousIsQuestHome = isQuestHomeOrQuests();
@@ -55,7 +56,7 @@ export function handleRouteChange(): void {
   previousIsQuestHome = nowIsQuestHome;
 
   if (returningToQuests) {
-    console.info("[QuestFlow] Navigated back to quest-home, re-initializing...");
+    logger.info("Navigated back to quest-home, re-initializing...");
     reinitialize();
     return;
   }

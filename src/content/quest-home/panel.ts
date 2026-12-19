@@ -1,4 +1,5 @@
 import { QF_AUTHORS } from "../../constants";
+import { logger } from "../../utils";
 
 import { requestQuestAccount } from "./account";
 import { ELEMENT_IDS } from "./constants";
@@ -39,8 +40,10 @@ function closePanel(restoreFocus: boolean): void {
   selectedTab = "active";
   const panel = getQuestPanel();
   if (!panel) return;
+
   removeOutsideListeners();
   cancelClose();
+
   panel.classList.remove("qf-panel--open");
   panel.classList.add("qf-panel--closing");
   panel.setAttribute("aria-hidden", "true");
@@ -99,13 +102,7 @@ function handleTabKeydown(event: KeyboardEvent): void {
   nextTab.focus();
 }
 
-function createPanel(): HTMLElement {
-  const panel = createElement("section");
-  panel.id = ELEMENT_IDS.panel;
-  panel.className = "qf-panel";
-  panel.setAttribute("role", "region");
-  panel.setAttribute("aria-labelledby", ELEMENT_IDS.panelTitle);
-
+function createPanelHeader(): HTMLElement {
   const header = createElement("header");
   header.id = ELEMENT_IDS.panelHeader;
   header.className = "qf-panel-header";
@@ -130,6 +127,10 @@ function createPanel(): HTMLElement {
   closeButton.addEventListener("click", () => setPanelExpanded(false, true));
   header.append(titleGroup, closeButton);
 
+  return header;
+}
+
+function createPanelTabs(): HTMLElement {
   const tabs = createElement("div");
   tabs.className = "qf-panel-tabs";
   tabs.setAttribute("role", "tablist");
@@ -152,6 +153,10 @@ function createPanel(): HTMLElement {
   tabs.addEventListener("keydown", handleTabKeydown);
   tabs.append(activeTab, historyTab);
 
+  return tabs;
+}
+
+function createPanelContent(): [HTMLDivElement, HTMLDivElement] {
   const list = createElement("div");
   list.id = ELEMENT_IDS.questList;
   list.className = "qf-quest-list";
@@ -167,6 +172,10 @@ function createPanel(): HTMLElement {
   historyList.tabIndex = 0;
   historyList.hidden = selectedTab !== "history";
 
+  return [list, historyList];
+}
+
+function createPanelFooter(): HTMLElement {
   const footer = createElement("footer");
   footer.id = ELEMENT_IDS.panelFooter;
   footer.className = "qf-panel-footer";
@@ -174,6 +183,56 @@ function createPanel(): HTMLElement {
   const status = createElement("span");
   status.className = "qf-status-line";
   status.textContent = "Quest progress updates appear here while automation runs.";
+
+  function setStatusTemporarily(message: string, color?: string, ms = 5000): void {
+    const original = status.textContent;
+    const originalColor = status.style.color;
+    status.textContent = message;
+    if (color) status.style.color = color;
+
+    setTimeout(() => {
+      status.textContent = original;
+      status.style.color = originalColor;
+    }, ms);
+  }
+
+  const statusColor = {
+    success: '#16A34A',
+    fail: '#DC2626'
+  } as const;
+
+  const copyLogsButton = createElement("button");
+  copyLogsButton.id = ELEMENT_IDS.copyLogsButton;
+  copyLogsButton.type = "button";
+  copyLogsButton.className = "qf-copy-logs-btn";
+  copyLogsButton.textContent = "Copy logs";
+  copyLogsButton.addEventListener("click", async () => {
+    const logs = logger.export("text");
+    try {
+      await navigator.clipboard.writeText(logs);
+      setStatusTemporarily("✔ Logs copied to clipboard.", statusColor.success);
+      return;
+    } catch {
+      // Fall through to textarea fallback.
+    }
+
+    // Create an invisible textarea as fallback method
+    const textarea = document.createElement("textarea");
+    textarea.value = logs;
+    textarea.style.position = "fixed";
+    textarea.style.opacity = "0";
+    document.body.appendChild(textarea);
+    textarea.select();
+    try {
+      // `execCommand` is a deprecated method, but since using modern ClipboardAPI has failed,
+      // there is no other option other than using this legacy method as fallback.
+      document.execCommand("copy");
+      setStatusTemporarily("✔ Logs copied to clipboard.", statusColor.success);
+    } catch {
+      setStatusTemporarily("✗ Failed to copy logs.", statusColor.fail);
+    }
+    document.body.removeChild(textarea);
+  });
 
   const credits = createElement("div");
   credits.className = "qf-credits";
@@ -191,8 +250,24 @@ function createPanel(): HTMLElement {
   contributor.target = "_blank";
   contributor.rel = "noopener noreferrer";
   contributor.innerHTML = `<b>${QF_AUTHORS[1].name}</b>`;
+
   credits.appendChild(contributor);
-  footer.append(status, credits);
+  footer.append(status, copyLogsButton, credits);
+
+  return footer;
+}
+
+function createPanel(): HTMLElement {
+  const panel = createElement("section");
+  panel.id = ELEMENT_IDS.panel;
+  panel.className = "qf-panel";
+  panel.setAttribute("role", "region");
+  panel.setAttribute("aria-labelledby", ELEMENT_IDS.panelTitle);
+
+  const header = createPanelHeader();
+  const tabs = createPanelTabs();
+  const [list, historyList] = createPanelContent();
+  const footer = createPanelFooter();
 
   panel.append(header, tabs, list, historyList, footer);
   panel.addEventListener("keydown", event => {

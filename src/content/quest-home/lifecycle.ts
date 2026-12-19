@@ -6,6 +6,8 @@ import { destroyPanel, initPanel, togglePanel } from "./panel";
 import { stopWatchingRouteChanges, watchRouteChanges } from "./route-watcher";
 import { injectStyles, removeStyles } from "./styles";
 import { ELECTRON_UA_VERSIONS } from "../../constants";
+import { logger } from "../../utils";
+import { getVersion } from "../../utils/manifest";
 
 let isInitialized = false;
 let hasCheckedVersionDrift = false;
@@ -40,8 +42,8 @@ function checkVersionDrift(): void {
   // which has no Electron token. Only warn when the spoofed Chrome version
   // falls behind the running browser by 5+ major versions.
   if (actualChrome > 0 && actualChrome - expectedChrome >= 5) {
-    console.warn(
-      "[QuestFlow] Chrome version drift detected. " +
+    logger.warn(
+      "Chrome version drift detected. " +
       `Spoofed Chrome ${expectedChrome} is behind browser Chrome ${actualChrome}. ` +
       `Update ELECTRON_USER_AGENT in src/constants.ts.`
     );
@@ -57,9 +59,19 @@ export function removeElements(): void {
 export function init(): void {
   if (isInitialized) return;
   isInitialized = true;
+
   injectStyles();
+  const version = getVersion();
+  logger.info(`QuestFlow content script initialized (${
+    version ? `v${version}` : '<version_unknown>'
+  }).`);
+
   createQuestButton();
-  if (isQuestHomeOrQuests()) initPanel(true);
+  if (isQuestHomeOrQuests()) {
+    logger.info("Initiating QuestFlow panel...");
+    initPanel(true);
+  }
+
   watchRouteChanges();
   window.addEventListener("message", handleWindowMessage);
   document.addEventListener("keydown", onKeyDown);

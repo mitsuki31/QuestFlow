@@ -1,6 +1,7 @@
 import { DISCORD_DOMAINS } from '../constants';
 
 export * from './quest';
+export * from './logger';
 
 export function sleep(ms: number): Promise<void> {
   return new Promise(resolve => setTimeout(resolve, ms));
@@ -26,7 +27,7 @@ export async function withRetry<T>(
 ): Promise<T> {
   const { maxAttempts = 3, baseDelay = 500, onRetry } = options;
   if (!Number.isInteger(maxAttempts) || maxAttempts < 1) {
-    throw new RangeError(`[QuestFlow] maxAttempts must be a positive integer (got ${maxAttempts})`);
+    throw new RangeError(`maxAttempts must be a positive integer (got ${maxAttempts})`);
   }
 
   let lastError: Error | null = null;
@@ -35,7 +36,7 @@ export async function withRetry<T>(
     const result = fn();
     if (result != null) return result;
 
-    lastError = new Error(`[QuestFlow] Function returned null/undefined (attempt ${attempt}/${maxAttempts})`);
+    lastError = new Error(`Function returned null/undefined (attempt ${attempt}/${maxAttempts})`);
 
     if (attempt < maxAttempts) {
       onRetry?.(attempt, lastError);
@@ -43,7 +44,7 @@ export async function withRetry<T>(
     }
   }
 
-  throw lastError ?? new Error("[QuestFlow] Retry failed without producing a result");
+  throw lastError ?? new Error("Retry failed without producing a result");
 }
 
 export function isDiscordPageUrl(url: string | undefined): boolean {

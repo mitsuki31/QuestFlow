@@ -1,6 +1,7 @@
 import { QUEST_HISTORY_MAX_DATE_MS, QUEST_HISTORY_MAX_ENTRIES, QUEST_HISTORY_STORAGE_KEY } from "../../constants";
 import { isDiscordSnowflake } from "../../shared/account";
 import type { DiscordSnowflake, QuestHistoryEntry, QuestListItem } from "../../types";
+import { logger } from "../../utils";
 
 let hasWarnedAboutStorage = false;
 
@@ -23,8 +24,8 @@ function createEmptyStore(): HistoryStore {
 function warnAboutStorage(error: unknown): void {
   if (hasWarnedAboutStorage) return;
   hasWarnedAboutStorage = true;
-  console.warn(
-    "[QuestFlow] Quest history storage is unavailable or unreadable; " +
+  logger.warn(
+    "Quest history storage is unavailable or unreadable; " +
     "using in-memory history for this page.",
     error,
   );
