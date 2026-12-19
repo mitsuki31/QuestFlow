@@ -45,7 +45,7 @@ async function scheduleHeartbeatRequest<T>(fn: () => Promise<T>): Promise<T> {
   return run;
 }
 
-function parseRetryAfterMs(err: Record<string, any>): number | undefined {
+export function parseRetryAfterMs(err: Record<string, any>): number | undefined {
   const raw =
     err.body?.retry_after
     ?? err.body?.retryAfter
@@ -60,7 +60,7 @@ function parseRetryAfterMs(err: Record<string, any>): number | undefined {
   return undefined;
 }
 
-function classifyStepError(error: unknown, context: string): StepResult {
+export function classifyStepError(error: unknown, context: string): StepResult {
   const errObj = (typeof error === "object" && error !== null ? error : {}) as Record<string, any>;
   const status = typeof errObj.status === "number" ? errObj.status : undefined;
   const apiMessage =
@@ -99,7 +99,7 @@ function classifyStepError(error: unknown, context: string): StepResult {
   };
 }
 
-function buildHeartbeatBody(
+export function buildHeartbeatBody(
   state: QuestStateI,
   stores: QuestStores,
   terminal: boolean,
