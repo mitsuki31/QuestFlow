@@ -1,0 +1,296 @@
+import { test } from "node:test";
+import assert from "node:assert";
+import type {
+  ChannelStore,
+  DiscordApi,
+  QuestI,
+  QuestScoreI,
+  QuestStateI,
+  QuestStores,
+  TaskType,
+} from "#/types";
+import {
+  buildHeartbeatBody,
+  classifyStepError,
+  parseRetryAfterMs,
+  processHeartbeatStep,
+  processVideoStep,
+} from "#/content/quest-code/processor";
+
+// notifyUI uses window.postMessage; tests run without a DOM.
+(globalThis as { window?: unknown }).window = {
+  postMessage: () => undefined,
+};
+
+function makeState(overrides: Record<string, unknown>): QuestStateI {
+  return {
+    quest: { id: "quest-1", config: { messages: { questName: "q" } } } as QuestI,
+    taskType: "WATCH_VIDEO" as TaskType,
+    secondsNeeded: 10,
+    currentProgress: 0,
+    completed: false,
+    applicationId: "app-1",
+    enrolledAt: Date.now(),
+    questName: "q",
+    ...overrides,
+  } as unknown as QuestStateI;
+}
+
+function recordingApi(
+  handler: (opts: { url: string; body?: unknown }) => unknown,
+): DiscordApi & { calls: Array<{ url: string; body?: unknown }> } {
+  const calls: Array<{ url: string; body?: unknown }> = [];
+  const api: DiscordApi = {
+    post: async opts => {
+      calls.push(opts);
+      return { body: handler(opts) };
+    },
+  } as DiscordApi;
+  return Object.assign(api, { calls });
+}
+
+const privateStore: ChannelStore = {
+  getSortedPrivateChannels: () => [{ id: "private-1" }],
+};
+
+test("parseRetryAfterMs reads body and root numeric/string values", () => {
+  assert.equal(parseRetryAfterMs({ body: { retry_after: 5 } }), 5000);
+  assert.equal(parseRetryAfterMs({ body: { retryAfter: "2" } }), 2000);
+  assert.equal(parseRetryAfterMs({ retryAfter: 3 }), 3000);
+  assert.equal(parseRetryAfterMs({ retry_after: "1.5" }), 1500);
+});
+
+test("parseRetryAfterMs ignores absent, zero, negative, NaN, and non-numeric values", () => {
+  assert.equal(parseRetryAfterMs({}), undefined);
+  assert.equal(parseRetryAfterMs({ body: { retry_after: 0 } }), undefined);
+  assert.equal(parseRetryAfterMs({ body: { retryAfter: -5 } }), undefined);
+  assert.equal(parseRetryAfterMs({ body: { retry_after: NaN } }), undefined);
+  assert.equal(
+    parseRetryAfterMs({ body: { retryAfter: "not-a-number" } }),
+    undefined,
+  );
+  assert.equal(parseRetryAfterMs({ body: { retry_after: null } }), undefined);
+});
+
+test("classifyStepError treats 429 as retryable and honors server wait", () => {
+  const result = classifyStepError(
+    { status: 429, body: { retry_after: 5 } },
+    "Video progress failed for quest-1",
+  );
+  if (result.ok) throw new Error("expected failure");
+  assert.equal(result.retryable, true);
+  assert.ok(typeof result.retryAfterMs === "number" && result.retryAfterMs >= 5000);
+  assert.match(result.error!.message, /HTTP 429/);
+});
+
+test("classifyStepError treats client errors as non-retryable", () => {
+  for (const status of [400, 401, 403, 404, 409, 410]) {
+    const result = classifyStepError({ status }, "ctx");
+    if (result.ok) throw new Error("expected failure");
+    assert.equal(result.retryable, false, `status ${status}`);
+    assert.match(result.error!.message, new RegExp(`HTTP ${status}`));
+  }
+});
+
+test("classifyStepError treats server and network errors as retryable", () => {
+  for (const status of [500, 502]) {
+    const result = classifyStepError({ status }, "ctx");
+    if (result.ok) throw new Error("expected failure");
+    assert.equal(result.retryable, true, `status ${status}`);
+  }
+  const result = classifyStepError(new Error("network down"), "ctx");
+  if (result.ok) throw new Error("expected failure");
+  assert.equal(result.retryable, true);
+  assert.match(result.error!.message, /network down/);
+});
+
+async function expectProcessResult(promise: Promise<unknown>) {
+  const result = (await promise) as {
+    ok: boolean;
+    retryable?: boolean;
+    retryAfterMs?: number;
+    error?: { message: string };
+  };
+  if (result.ok) throw new Error("expected failure");
+  return result;
+}
+
+test("processVideoStep advances progress and notifies UI", async () => {
+  const api = recordingApi(() => ({}));
+  const state = makeState({ currentProgress: 0 });
+  const result = await processVideoStep(state, api);
+
+  assert.equal(result.ok, true);
+  assert.equal(api.calls.length, 1);
+  assert.equal(api.calls[0]!.url, "/quests/quest-1/video-progress");
+  const timestamp = (api.calls[0]!.body as { timestamp?: number })?.timestamp;
+  assert.ok(typeof timestamp === "number");
+  state.currentProgress = timestamp as number;
+});
+
+test("processVideoStep completes when progress reaches target", async () => {
+  const api = recordingApi(() => ({}));
+  const state = makeState({ currentProgress: 9, secondsNeeded: 10 });
+  const result = await processVideoStep(state, api);
+
+  assert.equal(result.ok, true);
+  assert.equal(state.completed, true);
+  assert.equal(state.currentProgress, 10);
+  assert.equal(api.calls.length, 1);
+  assert.equal((api.calls[0]!.body as { timestamp?: number }).timestamp, 10);
+});
+
+test("processVideoStep posts final timestamp on early completion", async () => {
+  const api = recordingApi(() => ({ completed_at: "2026-01-01T00:00:00Z" }));
+  const state = makeState({ currentProgress: 0, secondsNeeded: 10 });
+  const result = await processVideoStep(state, api);
+
+  assert.equal(result.ok, true);
+  assert.equal(state.completed, true);
+  assert.equal(api.calls.length, 2);
+  assert.equal((api.calls[1]!.body as { timestamp?: number }).timestamp, 10);
+});
+
+test("processVideoStep classifies a 400 API rejection as non-retryable", async () => {
+  const api = recordingApi(() => {
+    throw { status: 400, body: { message: "bad request" } };
+  });
+  const state = makeState({});
+  const result = await expectProcessResult(processVideoStep(state, api));
+
+  assert.equal(result.retryable, false);
+  assert.match(result.error!.message, /HTTP 400: bad request/);
+});
+
+test("processVideoStep classifies a 429 API rejection as retryable", async () => {
+  const api = recordingApi(() => {
+    throw { status: 429, body: { retry_after: 5 } };
+  });
+  const state = makeState({});
+  const result = await expectProcessResult(processVideoStep(state, api));
+
+  assert.equal(result.retryable, true);
+  assert.ok(typeof result.retryAfterMs === "number" && result.retryAfterMs >= 5000);
+  assert.match(result.error!.message, /HTTP 429/);
+});
+
+test("processVideoStep classifies a network error as retryable", async () => {
+  const api = recordingApi(() => {
+    throw new Error("network down");
+  });
+  const state = makeState({});
+  const result = await expectProcessResult(processVideoStep(state, api));
+
+  assert.equal(result.retryable, true);
+  assert.match(result.error!.message, /network down/);
+});
+
+test("buildHeartbeatBody builds desktop and stream bodies", () => {
+  const state = makeState({ taskType: "PLAY_ON_DESKTOP", applicationId: "app-1" });
+  const stores = { questsStore: {} as QuestScoreI } as unknown as QuestStores;
+
+  assert.deepEqual(buildHeartbeatBody(state, stores, false), {
+    application_id: "app-1",
+    terminal: false,
+  });
+  assert.deepEqual(buildHeartbeatBody(state, stores, true), {
+    application_id: "app-1",
+    terminal: true,
+  });
+});
+
+test("buildHeartbeatBody memoizes channel ID on state", () => {
+  let lookups = 0;
+  const store: ChannelStore = {
+    getSortedPrivateChannels: () => {
+      lookups += 1;
+      return [{ id: "private-1" }];
+    },
+  };
+  const state = makeState({ taskType: "WATCH_VIDEO", applicationId: undefined });
+  const stores = {
+    questsStore: {} as QuestScoreI,
+    channelStore: store,
+  } as unknown as QuestStores;
+
+  const first = buildHeartbeatBody(state, stores, false);
+  const second = buildHeartbeatBody(state, stores, true);
+
+  assert.equal(state.channelId, "private-1");
+  assert.equal(lookups, 1);
+  assert.deepEqual(first, {
+    stream_key: "call:private-1:1",
+    terminal: false,
+  });
+  assert.deepEqual(second, {
+    stream_key: "call:private-1:1",
+    terminal: true,
+  });
+  assert.ok(!("application_id" in first));
+});
+
+test("buildHeartbeatBody adds application ID for streams when present", () => {
+  const state = makeState({ taskType: "WATCH_VIDEO", applicationId: "app-1" });
+  const stores = {
+    questsStore: {} as QuestScoreI,
+    channelStore: privateStore,
+  } as unknown as QuestStores;
+
+  const body = buildHeartbeatBody(state, stores, false);
+  assert.deepEqual(body, {
+    stream_key: "call:private-1:1",
+    terminal: false,
+    application_id: "app-1",
+  });
+});
+
+test("processHeartbeatStep fails without a desktop application ID", async () => {
+  const api = recordingApi(() => {
+    throw new Error("must not be called");
+  });
+  const state = makeState({ taskType: "PLAY_ON_DESKTOP", applicationId: undefined });
+  const stores = { api } as unknown as QuestStores;
+
+  const result = await expectProcessResult(processHeartbeatStep(state, stores));
+
+  assert.equal(result.retryable, false);
+  assert.match(result.error!.message, /Missing application ID/);
+  assert.equal(api.calls.length, 0);
+});
+
+test("processHeartbeatStep reads stream progress and completes", async () => {
+  const api = recordingApi(() => ({ stream_progress_seconds: 7 }));
+  const state = makeState({ currentProgress: 0, secondsNeeded: 10 });
+  const stores = {
+    questsStore: {} as QuestScoreI,
+    channelStore: privateStore,
+    api,
+  } as unknown as QuestStores;
+
+  const result = await processHeartbeatStep(state, stores);
+
+  assert.equal(result.ok, true);
+  assert.equal(state.completed, false);
+  assert.equal(state.currentProgress, 7);
+});
+
+test("processHeartbeatStep completes and sends terminal heartbeat", async () => {
+  const api = recordingApi(() => ({ completed_at: "2026-01-01T00:00:00Z" }));
+  const state = makeState({ secondsNeeded: 10 });
+  const stores = {
+    questsStore: {} as QuestScoreI,
+    channelStore: privateStore,
+    api,
+  } as unknown as QuestStores;
+
+  const result = await processHeartbeatStep(state, stores);
+
+  assert.equal(result.ok, true);
+  assert.equal(state.completed, true);
+  assert.equal(state.currentProgress, 10);
+  assert.equal(state.channelId, "private-1");
+  assert.equal(api.calls.length, 2);
+  assert.equal((api.calls[0]!.body as { terminal?: boolean }).terminal, false);
+  assert.equal((api.calls[1]!.body as { terminal?: boolean }).terminal, true);
+  assert.equal((api.calls[1]!.body as { stream_key?: string }).stream_key, "call:private-1:1");
+});

@@ -6,7 +6,8 @@
   "type": "module",
   "private": true,
   "scripts": {
-    "typecheck": "tsc --noEmit",
+    "test": "tsx --tsconfig tsconfig.test.json --test tests/**/*.test.ts",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
     "typecheck:watch": "tsc --noEmit --watch",
     "build": "run-p clean typecheck && tsx scripts/build.ts --all",
     "build:watch": "run-p clean typecheck && tsx --watch scripts/build.ts --all",
