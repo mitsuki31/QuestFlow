@@ -26,6 +26,9 @@ jobs:
       - name: Build extension (both browsers)
         run: npm run build
 
+      - name: Testing build
+        run: npm test
+
       - name: Package Chrome extension
         run: npm run package:chrome
 
