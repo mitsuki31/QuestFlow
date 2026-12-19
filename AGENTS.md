@@ -135,11 +135,11 @@ npm run build:prod && npm run package:chrome && npm run package:firefox
 
 ## Testing & Debugging
 
-There's no unit tests implemented and will NEVER be implemented.
+Browser-free unit tests live in `tests/` (mirrors `src/`), run with `npm test` (`tsx --tsconfig tsconfig.test.json --test tests/**/*.test.ts`, built-in `node:test` via tsx). Tests typecheck under `tsconfig.test.json` (extends `tsconfig.json`, strict settings) with the `#/*` alias mapped to `src/*`; hand-rolled typed fakes live in `tests/helpers/fakes.ts`. No jsdom/vitest/live-Discord tests.
 
-DO NOT and not need to implement a unit test.
+DO NOT debug against discord.com as an AI agent — automated actions may suspend the account.
 
-DO NOT TRY to debugging this project in your own as AI agent, that will be clearly flagged as automated actions and have possibility to suspending the user Discord account.
+**Verify:** `npm run typecheck && npm run build && npm test` all green.
 
 ## Key Technical Details
 
