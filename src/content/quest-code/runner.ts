@@ -1,15 +1,17 @@
 import {
   QUEST_HEARTBEAT_INTERVAL,
   QUEST_HEARTBEAT_JITTER,
+  QUEST_MAX_CONCURRENCY,
   QUEST_RETRY_BASE_DELAY,
   QUEST_RETRY_MAX_ATTEMPTS,
   QUEST_RETRY_MAX_DELAY,
 } from "../../constants";
+import { flushLogs } from "../../shared/logging";
 import { sendUpdate, setMessageAccountId } from "../../shared/messaging";
-import type { WebpackRequire, NewWindowI, QuestStateI, QuestStores } from "../../types";
-import { sleep, withRetry, logger } from "../../utils";
+import { sleep, withRetry, logger, TaskQueue } from "../../utils";
 import { loadStores, processVideoStep, processHeartbeatStep } from "./processor";
 import { getActiveQuests, initializeQuestState } from "./state";
+import type { WebpackRequire, NewWindowI, QuestStateI, QuestStores } from "../../types";
 
 type QuestResult = {
   success: boolean;
@@ -139,28 +141,55 @@ export async function runQuestCode(webpackRequire: WebpackRequire): Promise<void
       return;
     }
 
+    const toRun = questStates.filter(state => !state.completed);
+
     sendUpdate(
       "QUEST_LIST",
-      questStates.map(state => ({
+      toRun.map(state => ({
         id: state.quest.id,
         name: state.questName,
         taskType: state.taskType,
         progress: Math.floor(state.currentProgress),
         target: state.secondsNeeded,
         completed: state.completed,
+        status: "queued",
       })),
     );
 
-    // Run the processes in parallel
-    const questResultsPromise = Promise.all(
-      questStates
-        .filter(state => !state.completed)
-        .map((state, idx) => {
-          logger.info(`[${idx + 1}] Quest <${state.quest.id}>: ${state.questName}`);
-          return processQuest(state, stores);
-        })
-    );
-    const questResults = await questResultsPromise;
+    const queue = new TaskQueue<QuestResult>(QUEST_MAX_CONCURRENCY);
+    const questResults: QuestResult[] = [];
+
+    for (const state of toRun) {
+      logger.info(`Quest <${state.quest.id}>: ${state.questName}`);
+
+      queue.enqueue(async () => {
+        sendUpdate("QUEST_UPDATE", {
+          id: state.quest.id,
+          name: state.questName,
+          taskType: state.taskType,
+          progress: Math.floor(state.currentProgress),
+          target: state.secondsNeeded,
+          completed: state.completed,
+          status: "running",
+        });
+
+        const result = await processQuest(state, stores);
+        questResults.push(result);
+
+        sendUpdate("QUEST_UPDATE", {
+          id: result.quest.id,
+          name: result.quest.name,
+          completed: result.success,
+          status: result.success ? "completed" : "failed",
+        });
+        await flushLogs(logger);
+
+        return result;
+      });
+    }
+
+    await queue.awaitDrain();
+    await flushLogs(logger);
 
     // Get total success and failed quests
     const totalSuccess = questResults.filter(res => res.success).length;
@@ -175,6 +204,7 @@ export async function runQuestCode(webpackRequire: WebpackRequire): Promise<void
     });
   } catch (error) {
     logger.error("Unexpected error during quest automation.", error);
+    await flushLogs(logger);
   } finally {
     discordWindow.__QUEST_RUNNING = false;
   }

@@ -36,6 +36,12 @@ export function handleQuestMessage(
       questState.upsertQuest(nextQuest, message.accountId);
       break;
     }
+
+    case "QUEST_LOG": {
+      const entries = Array.isArray(message.data) ? message.data : [];
+      logger.appendEntries(entries.slice(0, 200));
+      break;
+    }
   }
 }
 
@@ -91,6 +97,23 @@ export function isQuestMessage(
 
   if (message.type === "QUEST_UPDATE") {
     return isQuestListItem(message.data);
+  }
+
+  if (message.type === "QUEST_LOG") {
+    return (
+      Array.isArray(message.data) &&
+      message.data.every(
+        (entry: unknown) => {
+          if (typeof entry !== "object" || entry === null) return false;
+          const e = entry as { level?: unknown; message?: unknown; timestamp?: unknown };
+          return (
+            typeof e.level === "string"
+            && typeof e.message === "string"
+            && typeof e.timestamp === "number"
+          );
+        },
+      )
+    );
   }
 
   return false;

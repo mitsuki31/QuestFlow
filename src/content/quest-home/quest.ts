@@ -33,8 +33,31 @@ function seconds(value: number): string {
   return `${Math.max(0, Math.floor(Number.isFinite(value) ? value : 0))}s`;
 }
 
-function progressText(quest: QuestListItem): string {
+const STATUS_ORDER: Record<string, number> = {
+  running: 0,
+  completed: 1,
+  failed: 2,
+  queued: 3,
+};
+
+function sortQuests(quests: QuestListItem[]): QuestListItem[] {
+  return [...quests].sort((a, b) => {
+    const aOrder = STATUS_ORDER[a.status ?? ""] ?? 99;
+    const bOrder = STATUS_ORDER[b.status ?? ""] ?? 99;
+    if (aOrder !== bOrder) return aOrder - bOrder;
+    return a.name.localeCompare(b.name);
+  });
+}
+
+function statusText(quest: QuestListItem): string {
   if (quest.completed) return "DONE";
+  if (quest.status === "queued") return "QUEUED";
+  if (quest.status === "running") return "RUNNING";
+  if (quest.status === "failed") return "FAILED";
+  return progressText(quest);
+}
+
+function progressText(quest: QuestListItem): string {
   if (!Number.isFinite(quest.target) || quest.target <= 0) return "Progress unavailable";
   return `${seconds(quest.progress)} / ${seconds(quest.target)}`;
 }
@@ -95,7 +118,7 @@ function updateQuestItem(item: HTMLElement, quest: QuestListItem, animateComplet
     fill.style.width = `${percentage}%`;
     fill.classList.toggle("qf-progress-fill--complete", quest.completed);
   }
-  if (text) text.textContent = progressText(quest);
+  if (text) text.textContent = statusText(quest);
 
   if (!animateCompletion || !quest.completed || wasComplete) return;
   item.classList.add("qf-quest-item--completing");
@@ -132,7 +155,7 @@ export function renderQuestList(container: HTMLElement, quests: QuestListItem[])
     }
   }
 
-  for (const quest of quests) {
+  for (const quest of sortQuests(quests)) {
     let item = itemElements.get(quest.id);
     if (!item) {
       item = createQuestItem(quest);

@@ -134,6 +134,24 @@ export class QuestLogger {
     return this.entries.slice();
   }
 
+  /** Copy entries then clear the buffer. */
+  drainEntries(): LogEntry[] {
+    const entries = this.entries.slice();
+    this.entries.length = 0;
+    return entries;
+  }
+
+  /** Append entries without console echo; respects minLevel and ring-buffer cap. */
+  appendEntries(entries: readonly LogEntry[]): void {
+    for (const entry of entries) {
+      if (!this.shouldRecord(entry.level)) continue;
+      this.entries.push(entry);
+      if (this.entries.length > this.maxEntries) {
+        this.entries.shift();
+      }
+    }
+  }
+
   /** Clear all stored entries. */
   clear(): void {
     this.entries.length = 0;
