@@ -7,6 +7,8 @@ import {
   QUEST_RETRY_MAX_ATTEMPTS,
   QUEST_RETRY_MAX_DELAY,
   QUEST_STALL_NO_PROGRESS_MS,
+  QUEST_VIDEO_INTERVAL_MIN,
+  QUEST_VIDEO_INTERVAL_JITTER,
 } from "../../constants";
 import { flushLogs } from "../../shared/logging";
 import { sendUpdate, setMessageAccountId } from "../../shared/messaging";
@@ -73,14 +75,17 @@ async function processQuest(
 
   const stall = createStallState(state.currentProgress, Date.now());
   let attempts = 0;
+  let lastVideoAt: number | null = null;
 
   while (!state.completed) {
     const isVideo = state.taskType.startsWith("WATCH_VIDEO");
 
     try {
       const result = isVideo
-        ? await processVideoStep(state, stores.api)
+        ? await processVideoStep(state, stores.api, lastVideoAt ?? Date.now() - QUEST_VIDEO_INTERVAL_MIN)
         : await processHeartbeatStep(state, stores);
+
+      if (isVideo) lastVideoAt = Date.now();
 
       if (!result.ok) {
         if (!result.retryable) {
@@ -120,7 +125,7 @@ async function processQuest(
         }
 
         const sleepTime = isVideo
-          ? 1_000 + Math.random() * 500
+          ? QUEST_VIDEO_INTERVAL_MIN + Math.random() * QUEST_VIDEO_INTERVAL_JITTER
           : QUEST_HEARTBEAT_INTERVAL + Math.random() * QUEST_HEARTBEAT_JITTER;
 
         await sleep(sleepTime);
@@ -246,6 +251,10 @@ export async function runQuestCode(webpackRequire: WebpackRequire): Promise<void
 
         return result;
       });
+
+      // Stagger quest starts (~0.5 s between enqueues) so quests don't
+      // begin their first POSTs in lockstep. Never await enqueue() itself.
+      await sleep(500);
     }
 
     await queue.awaitDrain();

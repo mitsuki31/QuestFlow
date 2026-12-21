@@ -361,3 +361,54 @@ test("processHeartbeatStep completes and sends terminal heartbeat", async () => 
   assert.equal((api.calls[1]!.body as { terminal?: boolean }).terminal, true);
   assert.equal((api.calls[1]!.body as { stream_key?: string }).stream_key, "call:private-1:1");
 });
+
+test("processVideoStep derives timestamp delta from elapsed ms since last POST", async () => {
+  const api = recordingApi(() => ({}));
+  const state = makeState({ currentProgress: 0, secondsNeeded: 100 });
+  const lastVideoAt = Date.now() - 8_000;
+  const result = await processVideoStep(state, api, lastVideoAt);
+
+  assert.equal(result.ok, true);
+  const timestamp = (api.calls[0]!.body as { timestamp?: number })?.timestamp;
+  assert.ok(typeof timestamp === "number");
+  // 8 s elapsed ± 1 s jitter => [7, 9)
+  assert.ok(timestamp >= 7 && timestamp < 9, `timestamp ${timestamp}`);
+});
+
+test("processVideoStep assumes one cadence when last video time is unknown", async () => {
+  const api = recordingApi(() => ({}));
+  const state = makeState({ currentProgress: 0, secondsNeeded: 100 });
+  const result = await processVideoStep(state, api);
+
+  assert.equal(result.ok, true);
+  const timestamp = (api.calls[0]!.body as { timestamp?: number })?.timestamp;
+  assert.ok(typeof timestamp === "number");
+  // QUEST_VIDEO_INTERVAL_MIN 7 s ± 1 s jitter => [6, 8)
+  assert.ok(timestamp >= 6 && timestamp < 8, `timestamp ${timestamp}`);
+});
+
+test("processVideoStep caps elapsed-based timestamp at secondsNeeded", async () => {
+  const api = recordingApi(() => ({}));
+  const state = makeState({ currentProgress: 9, secondsNeeded: 10 });
+  const result = await processVideoStep(state, api, Date.now() - 8_000);
+
+  assert.equal(result.ok, true);
+  assert.equal(state.completed, true);
+  assert.equal(state.currentProgress, 10);
+  assert.equal((api.calls[0]!.body as { timestamp?: number }).timestamp, 10);
+});
+
+test("processVideoStep never rewinds progress on sub-second elapsed", async () => {
+  const api = recordingApi(() => ({}));
+  const state = makeState({ currentProgress: 5, secondsNeeded: 100 });
+  const result = await processVideoStep(state, api, Date.now() - 100);
+
+  assert.equal(result.ok, true);
+  assert.equal(api.calls.length, 1);
+  const timestamp = (api.calls[0]!.body as { timestamp?: number })?.timestamp;
+  assert.ok(typeof timestamp === "number");
+  // 100 ms elapsed with -1 s jitter still clamps delta at 0 => no rewind below currentProgress.
+  assert.ok(timestamp >= 5, `timestamp ${timestamp} below currentProgress 5`);
+  assert.equal(state.completed, false);
+  assert.equal(state.currentProgress, timestamp);
+});

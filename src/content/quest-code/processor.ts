@@ -1,4 +1,4 @@
-import { QUEST_HEARTBEAT_MIN_SPACING } from "../../constants";
+import { QUEST_HEARTBEAT_MIN_SPACING, QUEST_VIDEO_INTERVAL_MIN } from "../../constants";
 import type {
   ChannelStore,
   DiscordApi,
@@ -225,12 +225,19 @@ export function loadStores(webpackRequire: WebpackRequire): QuestStores | null {
 export async function processVideoStep(
   state: QuestStateI,
   api: DiscordApi,
+  /** ms since the last video-progress POST for this quest; defaults to one cadence. */
+  lastVideoAtMs?: number,
 ): Promise<StepResult> {
   const { quest, secondsNeeded, currentProgress } = state;
 
+  const elapsedMs = lastVideoAtMs != null ? Math.max(0, Date.now() - lastVideoAtMs) : QUEST_VIDEO_INTERVAL_MIN;
+  // Honest timestamp delta: real elapsed seconds since the last POST, ±1 s jitter,
+  // clamped at 0 so sub-second elapsed can never rewind progress below currentProgress.
+  const progressDelta = Math.max(0, elapsedMs / 1000 + (Math.random() * 2 - 1));
+
   const nextTime = Math.min(
     secondsNeeded,
-    currentProgress + 1 + Math.random(),
+    currentProgress + progressDelta,
   );
 
   try {
