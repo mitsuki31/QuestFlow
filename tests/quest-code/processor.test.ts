@@ -104,6 +104,29 @@ test("classifyStepError treats server and network errors as retryable", () => {
   assert.match(result.error!.message, /network down/);
 });
 
+test("classifyStepError attaches a real Error on every failure branch", () => {
+  const inputs: unknown[] = [
+    { status: 429, body: { retry_after: 2 } },
+    { status: 404, body: { message: "not found" } },
+    { status: 503 },
+    new Error("boom"),
+    "plain string failure",
+    null,
+    undefined,
+    { status: "not-a-number" },
+  ];
+
+  for (const input of inputs) {
+    const result = classifyStepError(input, "ctx");
+    if (result.ok) throw new Error(`expected failure for ${String(input)}`);
+    assert.ok(
+      result.error instanceof Error,
+      `missing Error for ${String(input)}`,
+    );
+    assert.ok(result.error.message.length > 0);
+  }
+});
+
 async function expectProcessResult(promise: Promise<unknown>) {
   const result = (await promise) as {
     ok: boolean;

@@ -16,7 +16,7 @@ import { getChannelId } from "./state";
 
 export type StepResult =
   | { ok: true }
-  | { ok: false; retryable: boolean; retryAfterMs?: number | undefined; error: Error };
+  | { ok: false; retryable: boolean; retryAfterMs?: number; error: Error };
 
 const NON_RETRYABLE_STATUSES = new Set([400, 401, 403, 404, 409, 410]);
 
