@@ -10,42 +10,44 @@ chrome.runtime.onInstalled.addListener(() => {
 chrome.runtime.onMessage.addListener(function (request, sender, sendResponse) {
   const manifest = chrome.runtime.getManifest();
 
-  // :: getVersion
-  if (request.action === "getVersion") {
-    sendResponse({ version: manifest.version });
-    return SUCCESS;
-  }
-
-  // :: resolveQuestAccount
-  if (request.action === "resolveQuestAccount") {
-    const tabId = sender.tab?.id;
-
-    if (tabId == null || !isDiscordPageUrl(sender.tab?.url)) {
-      sendResponse({ success: false, error: "Invalid Discord tab" });
-      return FAIL;
+  switch (request.action) {
+    case "getVersion": {
+      sendResponse({ version: manifest.version });
+      return SUCCESS;
     }
 
-    chrome.scripting.executeScript({
-      target: { tabId },
-      files: ["account-code.js"],
-      world: "MAIN",
-    })
-      .then(function () {
-        sendResponse({ success: true });
-      })
-      .catch(function (error) {
-        console.error("Error injecting account code:", error);
-        sendResponse({ success: false, error: error.message });
-      })
-    ;
+    case "resolveQuestAccount": {
+      const tabId = sender.tab?.id;
 
-    return SUCCESS;
-  }
+      if (tabId == null || !isDiscordPageUrl(sender.tab?.url)) {
+        sendResponse({ success: false, error: "Invalid Discord tab" });
+        return FAIL;
+      }
 
-  // :: executeQuestCode
-  if (request.action === "executeQuestCode") {
-    if (sender.tab?.id != null) {
-      const tabId = sender.tab.id;
+      chrome.scripting.executeScript({
+        target: { tabId },
+        files: ["account-code.js"],
+        world: "MAIN",
+      })
+        .then(function () {
+          sendResponse({ success: true });
+        })
+        .catch(function (error) {
+          console.error("Error injecting account code:", error);
+          sendResponse({ success: false, error: error.message });
+        })
+      ;
+
+      return SUCCESS;
+    }
+
+    case "executeQuestCode": {
+      const tabId = sender.tab?.id;
+
+      if (tabId == null || !isDiscordPageUrl(sender.tab?.url)) {
+        sendResponse({ success: false, error: "Invalid Discord tab" });
+        return FAIL;
+      }
 
       chrome.scripting.executeScript({
         target: { tabId },
@@ -70,13 +72,13 @@ chrome.runtime.onMessage.addListener(function (request, sender, sendResponse) {
           sendResponse({ success: false, error: error.message });
         })
       ;
-    } else {
-      console.error("No tab ID found:", sender);
-      sendResponse({ success: false, error: "No tab ID found" });
 
+      return SUCCESS;
+    }
+
+    default: {
+      sendResponse({ success: false, error: "Unknown action" });
       return FAIL;
     }
   }
-
-  return SUCCESS;
 });
