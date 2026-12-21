@@ -20,26 +20,48 @@ export type StepResult =
 
 const NON_RETRYABLE_STATUSES = new Set([400, 401, 403, 404, 409, 410]);
 
-let heartbeatQueue: Promise<void> = Promise.resolve();
-let lastHeartbeatAt = 0;
+export const HEARTBEAT_REQUEST_TIMEOUT = 30_000;
 
-async function scheduleHeartbeatRequest<T>(fn: () => Promise<T>): Promise<T> {
-  const run = heartbeatQueue.then(async () => {
-    const elapsed = Date.now() - lastHeartbeatAt;
+// ponytail: keys are stream/application IDs, bounded by the quests in one page session.
+// Add eviction (delete when the chain settles) only if long-lived sessions ever grow this.
+const heartbeatQueues = new Map<string, Promise<unknown>>();
+const lastHeartbeatAt = new Map<string, number>();
+
+export async function scheduleHeartbeatRequest<T>(
+  fn: () => Promise<T>,
+  key: string,
+  timeoutMs: number = HEARTBEAT_REQUEST_TIMEOUT,
+): Promise<T> {
+  const run = (heartbeatQueues.get(key) ?? Promise.resolve()).then(async () => {
+    const elapsed = Date.now() - (lastHeartbeatAt.get(key) ?? 0);
     if (elapsed < QUEST_HEARTBEAT_MIN_SPACING) {
       await sleep(QUEST_HEARTBEAT_MIN_SPACING - elapsed);
     }
 
+    let timer: ReturnType<typeof setTimeout> | undefined;
+
     try {
-      return await fn();
+      return await Promise.race([
+        fn(),
+        new Promise<never>((_resolve, reject) => {
+          timer = setTimeout(
+            () => reject(new Error("Heartbeat request timed out")),
+            timeoutMs,
+          );
+        }),
+      ]);
     } finally {
-      lastHeartbeatAt = Date.now();
+      if (timer !== undefined) clearTimeout(timer);
+      lastHeartbeatAt.set(key, Date.now());
     }
   });
 
-  heartbeatQueue = run.then(
-    () => undefined,
-    () => undefined,
+  heartbeatQueues.set(
+    key,
+    run.then(
+      () => undefined,
+      () => undefined,
+    ),
   );
 
   return run;
@@ -97,6 +119,11 @@ export function classifyStepError(error: unknown, context: string): StepResult {
     retryable: true,
     error: formattedError,
   };
+}
+
+/** Spacing key: the Discord rate-limit identity, not the quest. */
+function heartbeatKey(body: Record<string, unknown>, fallback: string): string {
+  return String(body.stream_key ?? body.application_id ?? fallback);
 }
 
 export function buildHeartbeatBody(
@@ -249,11 +276,10 @@ export async function processHeartbeatStep(
   }
 
   try {
-    const response = await scheduleHeartbeatRequest(() =>
-      api.post({
-        url: questUrl("heartbeat", quest.id),
-        body: buildHeartbeatBody(state, stores, false),
-      }),
+    const body = buildHeartbeatBody(state, stores, false);
+    const response = await scheduleHeartbeatRequest(
+      () => api.post({ url: questUrl("heartbeat", quest.id), body }),
+      heartbeatKey(body, quest.id),
     );
 
     const rawProgress =
@@ -285,11 +311,10 @@ export async function processHeartbeatStep(
     state.completed = true;
 
     try {
-      await scheduleHeartbeatRequest(() =>
-        api.post({
-          url: questUrl("heartbeat", quest.id),
-          body: buildHeartbeatBody(state, stores, true),
-        }),
+      const terminalBody = buildHeartbeatBody(state, stores, true);
+      await scheduleHeartbeatRequest(
+        () => api.post({ url: questUrl("heartbeat", quest.id), body: terminalBody }),
+        heartbeatKey(terminalBody, quest.id),
       );
     } catch (terminalError) {
       logger.warn(`Terminal heartbeat failed for ${quest.id}.`, terminalError);

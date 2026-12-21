@@ -222,7 +222,7 @@ QuestFlow combines Discord web-client internals with standard extension APIs:
 - **User-Agent override** — applies declarative request-header rules for Discord origins and overrides `navigator.userAgent` / `navigator.platform` in the MAIN world.
 - **Webpack module discovery** — waits for Discord's webpack runtime and locates the quest, channel, guild-channel, API, and user stores by probing exports and known module IDs, with fallbacks when Discord renumbers modules.
 - **Quest filtering** — keeps only accepted, uncompleted, unexpired quests that contain a supported task in `taskConfigV2` (falling back to `taskConfig`).
-- **Bounded processing** — runs video or heartbeat processors through a `TaskQueue` capped at three concurrent quests. Video steps advance in small increments; heartbeat requests are globally serialized with minimum spacing, jitter, and post-completion terminal calls.
+- **Bounded processing** — runs video or heartbeat processors through a `TaskQueue` capped at three concurrent quests. Video steps advance in small increments; heartbeat requests are spaced per stream key with a per-request timeout, jitter, and post-completion terminal calls.
 - **Cross-world messaging** — the injected MAIN-world script reports progress through validated `window.postMessage` messages. The isolated content script updates the panel and logger from those messages.
 - **Per-account history** — a MAIN-world probe resolves the current account snowflake; completed quests are merged into versioned `localStorage` history with validation, deduplication, and a 200-entry cap.
 - **Diagnostics** — logs are retained in a bounded in-memory ring buffer and can be copied or exported as text or JSON.

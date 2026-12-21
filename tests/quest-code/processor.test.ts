@@ -9,12 +9,15 @@ import type {
   QuestStores,
   TaskType,
 } from "#/types";
+import { QUEST_HEARTBEAT_MIN_SPACING } from "#/constants";
+import { sleep } from "#/utils";
 import {
   buildHeartbeatBody,
   classifyStepError,
   parseRetryAfterMs,
   processHeartbeatStep,
   processVideoStep,
+  scheduleHeartbeatRequest,
 } from "#/content/quest-code/processor";
 
 // notifyUI uses window.postMessage; tests run without a DOM.
@@ -279,6 +282,47 @@ test("processHeartbeatStep fails without a desktop application ID", async () => 
   assert.equal(result.retryable, false);
   assert.match(result.error!.message, /Missing application ID/);
   assert.equal(api.calls.length, 0);
+});
+
+test("scheduleHeartbeatRequest does not serialize distinct keys", async () => {
+  const startedAt = Date.now();
+  await Promise.all([
+    scheduleHeartbeatRequest(() => sleep(20), "quest-a"),
+    scheduleHeartbeatRequest(() => sleep(20), "quest-b"),
+  ]);
+  const elapsed = Date.now() - startedAt;
+  assert.ok(
+    elapsed < QUEST_HEARTBEAT_MIN_SPACING,
+    `distinct keys shared one chain (${elapsed}ms)`,
+  );
+});
+
+test("scheduleHeartbeatRequest spaces repeated calls for the same key", async () => {
+  await scheduleHeartbeatRequest(async () => undefined, "quest-spacing");
+  const startedAt = Date.now();
+  await scheduleHeartbeatRequest(async () => undefined, "quest-spacing");
+  const elapsed = Date.now() - startedAt;
+  assert.ok(
+    elapsed >= QUEST_HEARTBEAT_MIN_SPACING - 50,
+    `same-key calls were not spaced (${elapsed}ms)`,
+  );
+});
+
+test("scheduleHeartbeatRequest times out a hung request and unblocks its key", async () => {
+  await assert.rejects(
+    scheduleHeartbeatRequest(() => new Promise<never>(() => {}), "quest-hung", 20),
+    /Heartbeat request timed out/,
+  );
+
+  const result = await scheduleHeartbeatRequest(async () => "ok", "quest-hung", 20);
+  assert.equal(result, "ok");
+});
+
+test("classifyStepError treats heartbeat timeouts as retryable", () => {
+  const result = classifyStepError(new Error("Heartbeat request timed out"), "ctx");
+  if (result.ok) throw new Error("expected failure");
+  assert.equal(result.retryable, true);
+  assert.match(result.error!.message, /timed out/);
 });
 
 test("processHeartbeatStep reads stream progress and completes", async () => {
