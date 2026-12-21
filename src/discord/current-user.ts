@@ -10,8 +10,8 @@ import { findModule } from "./modules";
  * exports when Discord renumbers the module.
  */
 const USER_STORE_MODULE_ID = "287809";
-const ACCOUNT_ID_WAIT_TIMEOUT_MS = 10_000;
-const ACCOUNT_ID_WAIT_INTERVAL_MS = 250;
+const ACCOUNT_ID_MAX_ATTEMPTS = 10;
+const ACCOUNT_ID_RETRY_DELAY_MS = 3_000;
 
 interface CurrentUser {
   id?: unknown;
@@ -136,21 +136,19 @@ export function getCurrentAccountId(
 }
 
 /**
- * Waits briefly for Discord to finish initializing `UserStore`. The account
- * probe runs as soon as the webpack runtime exists, which can be before the
- * store module has been executed.
+ * Polls for Discord's `UserStore` until it resolves an account ID or the
+ * attempt budget is exhausted. Polling is quiet; a final non-quiet lookup
+ * logs the reason once after exhaustion.
+ *
+ * 10 attempts x 3 s = ~30 s worst case.
  */
 export async function waitForCurrentAccountId(
   webpackRequire: WebpackRequire,
-  timeoutMs = ACCOUNT_ID_WAIT_TIMEOUT_MS,
 ): Promise<DiscordSnowflake | null> {
-  const deadline = Date.now() + timeoutMs;
-
-  while (Date.now() < deadline) {
+  for (let attempt = 0; attempt < ACCOUNT_ID_MAX_ATTEMPTS; attempt++) {
     const accountId = getCurrentAccountId(webpackRequire, { quiet: true });
     if (accountId) return accountId;
-
-    await sleep(ACCOUNT_ID_WAIT_INTERVAL_MS);
+    await sleep(ACCOUNT_ID_RETRY_DELAY_MS);
   }
 
   // Log the final reason once, after polling is exhausted.

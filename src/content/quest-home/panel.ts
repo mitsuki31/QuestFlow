@@ -374,6 +374,7 @@ export function initPanel(forceAccountProbe = false): void {
   if (
     forceAccountProbe
     || questState.getState().historyStatus === "loading"
+    || questState.getState().historyStatus === "unavailable"
   ) {
     requestQuestAccount();
   }
