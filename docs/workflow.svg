@@ -1,0 +1,196 @@
+<!--
+QuestFlow — Workflow diagram
+Manifest V3 browser extension (Chromium/Firefox) that automates Discord quest completion.
+
+SPDX-FileCopyrightText: 2026 QuestFlow <https://github.com/mitsuki31/QuestFlow>
+SPDX-License-Identifier: GPL-3.0-only
+
+This file is part of QuestFlow.
+QuestFlow is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" role="img" aria-labelledby="title desc">
+  <title id="title">QuestFlow — Workflow</title>
+  <desc id="desc">Workflow diagram for a Manifest V3 Discord quest automation extension. Quests run in parallel.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#17192b"/>
+      <stop offset="0.52" stop-color="#101728"/>
+      <stop offset="1" stop-color="#11152b"/>
+    </linearGradient>
+    <radialGradient id="washA" cx="0" cy="0" r="1" gradientTransform="translate(0 0) rotate(35) scale(920 560)" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#4f46e5" stop-opacity=".20"/>
+      <stop offset="1" stop-color="#4f46e5" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="washB" cx="0" cy="0" r="1" gradientTransform="translate(1600 900) rotate(215) scale(760 480)" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#4338ca" stop-opacity=".18"/>
+      <stop offset="1" stop-color="#4338ca" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="cardBlue" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#273653"/>
+      <stop offset="1" stop-color="#202a41"/>
+    </linearGradient>
+    <linearGradient id="cardPurple" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#302e50"/>
+      <stop offset="1" stop-color="#252640"/>
+    </linearGradient>
+    <linearGradient id="cardOrange" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#393044"/>
+      <stop offset="1" stop-color="#29273a"/>
+    </linearGradient>
+    <linearGradient id="accentLine" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#6ea8ff" stop-opacity=".15"/>
+      <stop offset=".5" stop-color="#9c8cff" stop-opacity=".7"/>
+      <stop offset="1" stop-color="#6ea8ff" stop-opacity=".15"/>
+    </linearGradient>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="150%">
+      <feDropShadow dx="0" dy="9" stdDeviation="12" flood-color="#050816" flood-opacity=".32"/>
+    </filter>
+    <filter id="softGlow" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="5" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <marker id="arrowMint" markerWidth="11" markerHeight="11" refX="9" refY="5.5" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M1 1 L10 5.5 L1 10 Z" fill="#79e6c1"/>
+    </marker>
+    <marker id="arrowBlue" markerWidth="11" markerHeight="11" refX="9" refY="5.5" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M1 1 L10 5.5 L1 10 Z" fill="#75aaff"/>
+    </marker>
+    <marker id="arrowOrange" markerWidth="11" markerHeight="11" refX="9" refY="5.5" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M1 1 L10 5.5 L1 10 Z" fill="#f6b66b"/>
+    </marker>
+    <style>
+      text { font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+      .heading { fill:#edf0ff; font-size:34px; font-weight:700; letter-spacing:.15px; }
+      .subtitle { fill:#909bb9; font-size:16px; font-weight:400; letter-spacing:.2px; }
+      .cardTitle { fill:#eef1ff; font-size:20px; font-weight:650; }
+      .body { fill:#c1c9df; font-size:16px; font-weight:400; }
+      .small { fill:#aab5d2; font-size:14px; font-weight:400; }
+      .tiny { font-size:13px; font-weight:500; }
+      .legendText { fill:#cbd2e8; font-size:16px; }
+      .rule { stroke:#7783a7; stroke-opacity:.36; stroke-width:1.2; }
+    </style>
+  </defs>
+
+  <!-- Background: restrained indigo washes over a deep navy base. -->
+  <rect width="1600" height="900" fill="url(#bg)"/>
+  <rect width="1600" height="900" fill="url(#washA)"/>
+  <rect width="1600" height="900" fill="url(#washB)"/>
+  <path d="M0 0H390C285 65 184 114 0 222Z" fill="#5146c8" opacity=".10"/>
+  <path d="M1600 900H1230C1360 815 1482 754 1600 738Z" fill="#5146c8" opacity=".12"/>
+  <g fill="#7186ec" opacity=".27">
+    <circle cx="1450" cy="54" r="2.2"/><circle cx="1480" cy="54" r="2.2"/><circle cx="1510" cy="54" r="2.2"/><circle cx="1540" cy="54" r="2.2"/>
+    <circle cx="1450" cy="82" r="2.2"/><circle cx="1480" cy="82" r="2.2"/><circle cx="1510" cy="82" r="2.2"/><circle cx="1540" cy="82" r="2.2"/>
+    <circle cx="54" cy="790" r="2.2"/><circle cx="84" cy="790" r="2.2"/><circle cx="114" cy="790" r="2.2"/><circle cx="144" cy="790" r="2.2"/>
+    <circle cx="54" cy="818" r="2.2"/><circle cx="84" cy="818" r="2.2"/><circle cx="114" cy="818" r="2.2"/><circle cx="144" cy="818" r="2.2"/>
+  </g>
+
+  <!-- Header -->
+  <g text-anchor="middle">
+    <text x="800" y="66" class="heading">QuestFlow — Workflow</text>
+    <text x="800" y="101" class="subtitle">Workflow diagram for a Manifest V3 Discord quest automation extension. Quests run in parallel.</text>
+  </g>
+  <path d="M72 145H1528" stroke="url(#accentLine)" stroke-width="1.4"/>
+
+  <!-- Main flow cards -->
+  <g filter="url(#shadow)">
+    <!-- 1 User -->
+    <rect x="65" y="220" width="320" height="205" rx="18" fill="url(#cardBlue)" stroke="#c0c9e0" stroke-width="1.6"/>
+    <!-- 2 quest-home.js -->
+    <rect x="445" y="220" width="320" height="205" rx="18" fill="url(#cardPurple)" stroke="#8eb6ff" stroke-width="2"/>
+    <!-- 3 background.js -->
+    <rect x="825" y="220" width="320" height="205" rx="18" fill="url(#cardBlue)" stroke="#8eb6ff" stroke-width="2"/>
+    <!-- 4 quest-code.js -->
+    <rect x="1205" y="220" width="320" height="205" rx="18" fill="url(#cardPurple)" stroke="#a58bff" stroke-width="2"/>
+  </g>
+
+  <!-- Card headings and step indicators -->
+  <g>
+    <circle cx="110" cy="270" r="21" fill="#cbd3e8"/><text x="110" y="277" text-anchor="middle" font-size="20" font-weight="750" fill="#232b43">1</text>
+    <text x="151" y="278" class="cardTitle">User</text>
+    <path d="M91 306H359" class="rule"/>
+    <text x="225" y="344" text-anchor="middle" class="body">Visits discord.com/*</text>
+    <text x="225" y="375" text-anchor="middle" class="body">clicks “Run Quests”</text>
+
+    <circle cx="490" cy="270" r="21" fill="#a88aff"/><text x="490" y="277" text-anchor="middle" font-size="20" font-weight="750" fill="#211d39">2</text>
+    <text x="531" y="278" class="cardTitle">quest-home.js</text>
+    <path d="M471 306H739" class="rule"/>
+    <text x="605" y="342" text-anchor="middle" class="body">content script · ISOLATED world</text>
+    <text x="605" y="372" text-anchor="middle" class="body">document_idle · /quest-home</text>
+    <text x="605" y="402" text-anchor="middle" class="body">postMessage → panel</text>
+
+    <circle cx="870" cy="270" r="21" fill="#78aaff"/><text x="870" y="277" text-anchor="middle" font-size="20" font-weight="750" fill="#15233e">3</text>
+    <text x="911" y="278" class="cardTitle">background.js</text>
+    <path d="M851 306H1119" class="rule"/>
+    <text x="985" y="342" text-anchor="middle" class="body">Service Worker · privileged</text>
+    <text x="985" y="372" text-anchor="middle" class="body">chrome.runtime.onMessage</text>
+    <text x="985" y="402" text-anchor="middle" class="body">injects quest-code</text>
+
+    <circle cx="1250" cy="270" r="21" fill="#a88aff"/><text x="1250" y="277" text-anchor="middle" font-size="20" font-weight="750" fill="#211d39">4</text>
+    <text x="1291" y="278" class="cardTitle">quest-code.js</text>
+    <path d="M1231 306H1499" class="rule"/>
+    <text x="1365" y="342" text-anchor="middle" class="body">MAIN-world · webpack</text>
+    <text x="1365" y="372" text-anchor="middle" class="body">filters + runs quests</text>
+    <text x="1365" y="402" text-anchor="middle" class="body">in parallel</text>
+  </g>
+
+  <!-- Lower systems -->
+  <g filter="url(#shadow)">
+    <rect x="475" y="570" width="675" height="205" rx="20" fill="#171d32" fill-opacity=".94" stroke="#e879ba" stroke-width="2.4" stroke-dasharray="10 8"/>
+    <rect x="575" y="682" width="475" height="70" rx="12" fill="url(#cardBlue)" stroke="#899cff" stroke-width="1.8"/>
+    <rect x="1200" y="570" width="335" height="205" rx="18" fill="url(#cardOrange)" stroke="#f3b66d" stroke-width="2.2"/>
+    <rect x="1200" y="570" width="335" height="4" rx="2" fill="#f3b66d"/>
+  </g>
+
+  <!-- Discord client content -->
+  <g text-anchor="middle">
+    <text x="812" y="615" fill="#eef1ff" font-size="23" font-weight="700">Discord Web Client</text>
+    <text x="812" y="650" class="body">webpack · QuestsStore · ChannelStore · UserStore · API module</text>
+    <text x="812" y="713" fill="#eef1ff" font-size="20" font-weight="650">Discord API</text>
+    <text x="812" y="739" class="small">POST /quests/{id}/video-progress · heartbeat</text>
+  </g>
+
+  <!-- Account probe content -->
+  <g>
+    <circle cx="1243" cy="615" r="19" fill="#f6b66b"/><text x="1243" y="622" text-anchor="middle" font-size="18" font-weight="750" fill="#3a2819">5</text>
+    <text x="1280" y="622" class="cardTitle" font-size="19">account-code.js</text>
+    <path d="M1225 647H1510" stroke="#b9a6b5" stroke-opacity=".35" stroke-width="1.1"/>
+    <text x="1367" y="678" text-anchor="middle" class="body">MAIN-world probe</text>
+    <text x="1367" y="708" text-anchor="middle" class="body">posts QUEST_ACCOUNT</text>
+    <text x="1367" y="738" text-anchor="middle" class="body">per-account history</text>
+    <text x="1367" y="765" text-anchor="middle" class="small">(local storage, max 200)</text>
+  </g>
+
+  <!-- Flow connectors, drawn behind the labels. -->
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M386 323H430" stroke="#79e6c1" stroke-width="3" marker-end="url(#arrowMint)"/>
+    <path d="M766 323H810" stroke="#79e6c1" stroke-width="3" marker-end="url(#arrowMint)"/>
+    <path d="M1146 323H1190" stroke="#79e6c1" stroke-width="3" marker-end="url(#arrowMint)"/>
+    <path d="M1365 427 C1280 495 1050 492 830 568" stroke="#75aaff" stroke-width="3" marker-end="url(#arrowBlue)"/>
+    <path d="M690 570 C650 520 600 500 605 430" stroke="#75aaff" stroke-width="3" marker-end="url(#arrowBlue)"/>
+    <path d="M1120 427 C1150 480 1180 520 1230 560" stroke="#f6b66b" stroke-width="3" marker-end="url(#arrowOrange)"/>
+  </g>
+
+  <!-- Connector labels -->
+  <g text-anchor="middle">
+    <text x="408" y="305" class="tiny" fill="#aab5d2">click</text>
+    <text x="790" y="305" class="tiny" fill="#aab5d2">executeQuestCode</text>
+    <text x="1168" y="305" class="tiny" fill="#aab5d2">inject</text>
+    <text x="1053" y="492" class="tiny" fill="#8db7ff">API calls</text>
+    <text x="665" y="505" class="tiny" fill="#8db7ff">progress</text>
+    <text x="1240" y="520" class="tiny" fill="#f6b66b">account probe</text>
+  </g>
+
+  <!-- Legend -->
+  <g>
+    <text x="65" y="832" fill="#e3e8fa" font-size="19" font-weight="700">Legend</text>
+    <rect x="65" y="852" width="18" height="18" rx="4" fill="#75aaff"/>
+    <text x="96" y="868" class="legendText">progress update</text>
+    <rect x="310" y="852" width="18" height="18" rx="4" fill="#f6b66b"/>
+    <text x="341" y="868" class="legendText">account probe / history</text>
+    <rect x="625" y="852" width="18" height="18" rx="4" fill="none" stroke="#e879ba" stroke-width="2" stroke-dasharray="5 3"/>
+    <text x="656" y="868" class="legendText">Discord API call (dashed)</text>
+  </g>
+</svg>
