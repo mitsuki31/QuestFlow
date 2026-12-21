@@ -31,7 +31,7 @@ export function notifyUI(
 ): void {
   sendUpdate("QUEST_UPDATE", {
     id: quest.id,
-    name: quest.config.messages.questName,
+    name: quest.config?.messages?.questName ?? quest.id,
     taskType,
     progress,
     target,

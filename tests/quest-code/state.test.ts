@@ -12,6 +12,7 @@ import {
   initializeQuestState,
 } from "#/content/quest-code/state";
 import { SUPPORTED_TASKS } from "#/constants";
+import { logger } from "#/utils/logger";
 import { makeQuest } from "../helpers/fakes";
 
 const future = new Date(Date.now() + 86_400_000).toISOString();
@@ -78,6 +79,63 @@ test("getActiveQuests keeps only enrolled, uncompleted, unexpired, supported que
     active.map(q => q.id).sort(),
     ["missing-name", "valid-date", "valid-iso"],
   );
+});
+
+test("getActiveQuests skips quests with missing config", () => {
+  const store: QuestScoreI = {
+    quests: new Map([
+      ["no-config", { id: "no-config" } as unknown as QuestI],
+      ["ok", makeQuest({ id: "ok" })],
+    ]),
+  };
+
+  assert.deepEqual(getActiveQuests(store).map(q => q.id), ["ok"]);
+});
+
+test("getActiveQuests treats invalid expiresAt as not expired and warns once", () => {
+  const quest = makeQuest({ id: "bad-expiry" });
+  quest.config.expiresAt = "not-a-date";
+  const store: QuestScoreI = { quests: new Map([[quest.id, quest]]) };
+
+  assert.deepEqual(getActiveQuests(store).map(q => q.id), ["bad-expiry"]);
+  getActiveQuests(store);
+
+  const warns = logger
+    .getEntries()
+    .filter(entry => entry.level === "warn" && entry.message.includes("bad-expiry"));
+  assert.equal(warns.length, 1);
+});
+
+test("getActiveQuests skips quests suspended into the future", () => {
+  const suspended = makeQuest({ id: "suspended" });
+  (suspended.userStatus as Record<string, unknown>).questAccessSuspendedUntil = future;
+
+  const pastSuspension = makeQuest({ id: "past-suspension" });
+  (pastSuspension.userStatus as Record<string, unknown>).questAccessSuspendedUntil =
+    new Date(Date.now() - 60_000).toISOString();
+
+  const store: QuestScoreI = {
+    quests: new Map([
+      [suspended.id, suspended],
+      [pastSuspension.id, pastSuspension],
+    ]),
+  };
+
+  assert.deepEqual(getActiveQuests(store).map(q => q.id), ["past-suspension"]);
+});
+
+test("initializeQuestState falls back to quest id when questName missing", () => {
+  const quest = makeQuest({
+    id: "no-name",
+    config: {
+      expiresAt: future,
+      application: { id: "app" },
+      messages: {},
+      taskConfigV2: { tasks: { [SUPPORTED_TASKS[0]]: { target: 60 } } },
+    },
+  });
+
+  assert.equal(initializeQuestState(quest).questName, "no-name");
 });
 
 test("initializeQuestState picks first supported task", () => {

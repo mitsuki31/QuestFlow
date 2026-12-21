@@ -11,7 +11,7 @@ import { sendUpdate, setMessageAccountId } from "../../shared/messaging";
 import { sleep, withRetry, logger, TaskQueue } from "../../utils";
 import { loadStores, processVideoStep, processHeartbeatStep } from "./processor";
 import { getActiveQuests, initializeQuestState } from "./state";
-import type { WebpackRequire, NewWindowI, QuestStateI, QuestStores } from "../../types";
+import type { WebpackRequire, NewWindowI, QuestI, QuestStateI, QuestStores } from "../../types";
 
 type QuestResult = {
   success: boolean;
@@ -119,7 +119,13 @@ export async function runQuestCode(webpackRequire: WebpackRequire): Promise<void
 
     setMessageAccountId(stores.accountId ?? null);
 
-    const activeQuests = getActiveQuests(stores.questsStore);
+    let activeQuests: QuestI[];
+    try {
+      activeQuests = getActiveQuests(stores.questsStore);
+    } catch (error) {
+      logger.error("Failed to read quest store.", error);
+      return;
+    }
 
     if (activeQuests.length === 0) {
       logger.info("You don't have any uncompleted active quests!");
