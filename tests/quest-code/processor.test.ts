@@ -3,6 +3,7 @@ import assert from "node:assert";
 import type {
   ChannelStore,
   DiscordApi,
+  DiscordApiResponse,
   QuestI,
   QuestScoreI,
   QuestStateI,
@@ -10,7 +11,7 @@ import type {
   TaskType,
 } from "#/types";
 import { QUEST_HEARTBEAT_MIN_SPACING } from "#/constants";
-import { sleep } from "#/utils";
+import { logger, sleep } from "#/utils";
 import {
   buildHeartbeatBody,
   classifyStepError,
@@ -411,4 +412,123 @@ test("processVideoStep never rewinds progress on sub-second elapsed", async () =
   assert.ok(timestamp >= 5, `timestamp ${timestamp} below currentProgress 5`);
   assert.equal(state.completed, false);
   assert.equal(state.currentProgress, timestamp);
+});
+
+test("processVideoStep logs POST and Response at debug level", async () => {
+  logger.drainEntries();
+  const api = recordingApi(() => ({ completed_at: "2026-01-01T00:00:00Z" }));
+  const state = makeState({ currentProgress: 9, secondsNeeded: 10 });
+  const result = await processVideoStep(state, api, Date.now() - 7_000);
+
+  assert.equal(result.ok, true);
+  assert.equal(state.completed, true);
+
+  const posts = logger
+    .getEntries()
+    .filter(
+      e =>
+        e.level === "debug"
+        && typeof e.message === "string"
+        && e.message.startsWith("POST "),
+    );
+  assert.equal(posts.length, 1);
+  assert.equal(posts[0]!.message, "POST /quests/quest-1/video-progress");
+  assert.deepEqual(posts[0]!.data, { questId: "quest-1", attempt: 1 });
+
+  const responses = logger.getEntries().filter(e => e.level === "debug" && e.message === "Response");
+  assert.equal(responses.length, 1);
+  assert.deepEqual(responses[0]!.data, {
+    questId: "quest-1",
+    status: "ok",
+    progress: 10,
+  });
+});
+
+test("processVideoStep numbers attempts and treats a present body as ok", async () => {
+  logger.drainEntries();
+  const api = recordingApi(() => ({}));
+  const state = makeState({ currentProgress: 0, secondsNeeded: 100 });
+  const result = await processVideoStep(state, api, Date.now() - 7_000, 2);
+
+  assert.equal(result.ok, true);
+  assert.equal(state.completed, false);
+
+  const posts = logger
+    .getEntries()
+    .filter(
+      e =>
+        e.level === "debug"
+        && typeof e.message === "string"
+        && e.message.startsWith("POST "),
+    );
+  assert.equal(posts.length, 1);
+  assert.deepEqual(posts[0]!.data, { questId: "quest-1", attempt: 2 });
+
+  const responses = logger.getEntries().filter(e => e.level === "debug" && e.message === "Response");
+  assert.equal(responses.length, 1);
+  assert.equal((responses[0]!.data as { status: string }).status, "ok");
+  const progress = (responses[0]!.data as { progress: number }).progress;
+  // 7 s elapsed ± 1 s jitter => [6, 8)
+  assert.ok(progress >= 6 && progress < 8, `progress ${progress}`);
+});
+
+test("processHeartbeatStep logs POST and Response at debug level", async () => {
+  logger.drainEntries();
+  const api = recordingApi(() => ({ stream_progress_seconds: 4 }));
+  const state = makeState({
+    taskType: "STREAM_ON_DESKTOP" as TaskType,
+    currentProgress: 0,
+    secondsNeeded: 10,
+  });
+  const stores = {
+    questsStore: {} as QuestScoreI,
+    channelStore: privateStore,
+    api,
+  } as unknown as QuestStores;
+  const result = await processHeartbeatStep(state, stores, 3);
+
+  assert.equal(result.ok, true);
+  assert.equal(state.currentProgress, 4);
+
+  const posts = logger
+    .getEntries()
+    .filter(
+      e =>
+        e.level === "debug"
+        && typeof e.message === "string"
+        && e.message.startsWith("POST "),
+    );
+  assert.equal(posts.length, 1);
+  assert.equal(posts[0]!.message, "POST /quests/quest-1/heartbeat");
+  assert.deepEqual(posts[0]!.data, { questId: "quest-1", attempt: 3 });
+
+  const responses = logger.getEntries().filter(e => e.level === "debug" && e.message === "Response");
+  assert.equal(responses.length, 1);
+  assert.deepEqual(responses[0]!.data, {
+    questId: "quest-1",
+    status: "ok",
+    progress: 0,
+  });
+});
+
+test("processHeartbeatStep logs an empty body as empty", async () => {
+  logger.drainEntries();
+  const api = { post: async () => ({} as DiscordApiResponse) } as DiscordApi;
+  const state = makeState({
+    taskType: "STREAM_ON_DESKTOP" as TaskType,
+    currentProgress: 0,
+    secondsNeeded: 10,
+  });
+  const stores = {
+    questsStore: {} as QuestScoreI,
+    channelStore: privateStore,
+    api,
+  } as unknown as QuestStores;
+  const result = await processHeartbeatStep(state, stores);
+
+  assert.equal(result.ok, true);
+  const responses = logger.getEntries().filter(e => e.level === "debug" && e.message === "Response");
+  assert.equal(responses.length, 1);
+  assert.equal((responses[0]!.data as { status: string }).status, "empty");
+  assert.equal((responses[0]!.data as { progress: number }).progress, 0);
 });

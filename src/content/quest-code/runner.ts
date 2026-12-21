@@ -64,7 +64,7 @@ function isStalledError(err: unknown): boolean {
   return typeof err === "object" && err !== null && (err as { stalled?: unknown }).stalled === true;
 }
 
-async function processQuest(
+export async function processQuest(
   state: QuestStateI,
   stores: QuestStores,
 ): Promise<QuestResult> {
@@ -82,8 +82,13 @@ async function processQuest(
 
     try {
       const result = isVideo
-        ? await processVideoStep(state, stores.api, lastVideoAt ?? Date.now() - QUEST_VIDEO_INTERVAL_MIN)
-        : await processHeartbeatStep(state, stores);
+        ? await processVideoStep(
+            state,
+            stores.api,
+            lastVideoAt ?? Date.now() - QUEST_VIDEO_INTERVAL_MIN,
+            attempts + 1,
+          )
+        : await processHeartbeatStep(state, stores, attempts + 1);
 
       if (isVideo) lastVideoAt = Date.now();
 
@@ -121,6 +126,10 @@ async function processQuest(
             + `over ${stall.stalledChecks} steps on quest ID: ${state.quest.id}`,
           ) as Error & { stalled: true };
           stallError.stalled = true;
+          logger.warn(
+            `Quest ${state.quest.id} stalled — last progress ${state.currentProgress}/${state.secondsNeeded}`,
+            { lastResponse: state.lastResponse },
+          );
           throw stallError;
         }
 

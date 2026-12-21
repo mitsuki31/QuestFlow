@@ -227,6 +227,7 @@ export async function processVideoStep(
   api: DiscordApi,
   /** ms since the last video-progress POST for this quest; defaults to one cadence. */
   lastVideoAtMs?: number,
+  attempt: number = 1,
 ): Promise<StepResult> {
   const { quest, secondsNeeded, currentProgress } = state;
 
@@ -241,12 +242,23 @@ export async function processVideoStep(
   );
 
   try {
+    logger.debug(`POST ${questUrl("video_progress", quest.id)}`, {
+      questId: quest.id,
+      attempt,
+    });
     const response = await api.post({
       url: questUrl("video_progress", quest.id),
       body: { timestamp: nextTime },
     });
 
     state.currentProgress = nextTime;
+    state.lastResponse = response.body;
+
+    logger.debug("Response", {
+      questId: quest.id,
+      status: response.body ? "ok" : "empty",
+      progress: state.currentProgress,
+    });
 
     const completed = response.body?.completed_at != null
       || state.currentProgress >= secondsNeeded;
@@ -267,9 +279,20 @@ export async function processVideoStep(
 
     if (nextTime < secondsNeeded) {
       try {
-        await api.post({
+        logger.debug(`POST ${questUrl("video_progress", quest.id)}`, {
+          questId: quest.id,
+          attempt,
+        });
+        const finalResponse = await api.post({
           url: questUrl("video_progress", quest.id),
           body: { timestamp: secondsNeeded },
+        });
+        state.lastResponse = finalResponse.body;
+
+        logger.debug("Response", {
+          questId: quest.id,
+          status: finalResponse.body ? "ok" : "empty",
+          progress: state.currentProgress,
         });
       } catch (finalError) {
         logger.warn(`Final video progress update failed for ${quest.id}.`, finalError);
@@ -288,6 +311,7 @@ export async function processVideoStep(
 export async function processHeartbeatStep(
   state: QuestStateI,
   stores: QuestStores,
+  attempt: number = 1,
 ): Promise<StepResult> {
   const { api } = stores;
   const { quest, taskType, secondsNeeded } = state;
@@ -304,10 +328,22 @@ export async function processHeartbeatStep(
 
   try {
     const body = buildHeartbeatBody(state, stores, false);
+    logger.debug(`POST ${questUrl("heartbeat", quest.id)}`, {
+      questId: quest.id,
+      attempt,
+    });
     const response = await scheduleHeartbeatRequest(
       () => api.post({ url: questUrl("heartbeat", quest.id), body }),
       heartbeatKey(body, quest.id),
     );
+
+    state.lastResponse = response.body;
+
+    logger.debug("Response", {
+      questId: quest.id,
+      status: response.body ? "ok" : "empty",
+      progress: state.currentProgress,
+    });
 
     const rawProgress =
       response.body?.progress?.[taskType]?.value
@@ -339,10 +375,21 @@ export async function processHeartbeatStep(
 
     try {
       const terminalBody = buildHeartbeatBody(state, stores, true);
-      await scheduleHeartbeatRequest(
+      logger.debug(`POST ${questUrl("heartbeat", quest.id)}`, {
+        questId: quest.id,
+        attempt,
+      });
+      const terminalResponse = await scheduleHeartbeatRequest(
         () => api.post({ url: questUrl("heartbeat", quest.id), body: terminalBody }),
         heartbeatKey(terminalBody, quest.id),
       );
+      state.lastResponse = terminalResponse.body;
+
+      logger.debug("Response", {
+        questId: quest.id,
+        status: terminalResponse.body ? "ok" : "empty",
+        progress: state.currentProgress,
+      });
     } catch (terminalError) {
       logger.warn(`Terminal heartbeat failed for ${quest.id}.`, terminalError);
     }

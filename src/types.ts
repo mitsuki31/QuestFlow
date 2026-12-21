@@ -35,6 +35,7 @@ export interface QuestStateI {
   channelId?: string | undefined;
   secondsNeeded: number;
   currentProgress: number;
+  lastResponse?: unknown;
   completed: boolean;
   enrolledAt: number;
   questName: string;
