@@ -14,6 +14,18 @@ import { notifyUI } from "../../shared/messaging";
 import { logger, questUrl, sleep } from "../../utils";
 import { getChannelId } from "./state";
 
+export function isApiModule(value: unknown): value is Record<string, unknown> {
+  if (typeof value !== "object" || value === null) return false;
+
+  const record = value as Record<string, unknown>;
+  return (
+    Object.prototype.hasOwnProperty.call(record, "get")
+    && typeof record.get === "function"
+    && Object.prototype.hasOwnProperty.call(record, "post")
+    && typeof record.post === "function"
+  );
+}
+
 export type StepResult =
   | { ok: true }
   | { ok: false; retryable: boolean; retryAfterMs?: number; error: Error };
@@ -173,10 +185,18 @@ export function loadStores(webpackRequire: WebpackRequire): QuestStores | null {
         (value as any)?.getSFWDefaultChannel,
     );
 
-    const apiModule = findModule<Record<string, unknown>>(
-      webpackRequire, (value): value is Record<string, unknown> =>
+    // Fast path: Discord's Bo/tn-shaped API module wrapper.
+    let apiModule = findModule<Record<string, unknown>>(
+      webpackRequire,
+      (value): value is Record<string, unknown> =>
         (value as any)?.Bo?.get || (value as any)?.tn?.get,
     );
+
+    // Fallback: shape-based discovery for renamed or inlined API modules
+    // whose exports directly expose get/post/del-style functions.
+    if (!apiModule) {
+      apiModule = findModule(webpackRequire, isApiModule);
+    }
 
     if (!questsStore || !apiModule) return null;
 
