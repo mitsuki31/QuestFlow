@@ -2,9 +2,11 @@ import {
   QUEST_HEARTBEAT_INTERVAL,
   QUEST_HEARTBEAT_JITTER,
   QUEST_MAX_CONCURRENCY,
+  QUEST_MAX_STALL_CHECKS,
   QUEST_RETRY_BASE_DELAY,
   QUEST_RETRY_MAX_ATTEMPTS,
   QUEST_RETRY_MAX_DELAY,
+  QUEST_STALL_NO_PROGRESS_MS,
 } from "../../constants";
 import { flushLogs } from "../../shared/logging";
 import { sendUpdate, setMessageAccountId } from "../../shared/messaging";
@@ -13,14 +15,52 @@ import { loadStores, processVideoStep, processHeartbeatStep } from "./processor"
 import { getActiveQuests, initializeQuestState } from "./state";
 import type { WebpackRequire, NewWindowI, QuestI, QuestStateI, QuestStores } from "../../types";
 
+type QuestOutcome = "completed" | "failed" | "stalled";
+
 type QuestResult = {
   success: boolean;
+  outcome: QuestOutcome;
   quest: {
     id: QuestStateI["quest"]["id"];
     name: QuestStateI["questName"];
   };
   error: Error | null;
 };
+
+export interface StallState {
+  lastProgress: number;
+  lastProgressAt: number;
+  stalledChecks: number;
+}
+
+export function createStallState(progress: number, now: number): StallState {
+  return { lastProgress: progress, lastProgressAt: now, stalledChecks: 0 };
+}
+
+/**
+ * Records a completed step's progress and reports whether the quest stalled.
+ * Stalls when too many consecutive steps made no progress or the no-progress
+ * window elapsed. Mutates `stall`.
+ */
+export function recordStallCheck(stall: StallState, progress: number, now: number): boolean {
+  if (progress !== stall.lastProgress) {
+    stall.lastProgress = progress;
+    stall.lastProgressAt = now;
+    stall.stalledChecks = 0;
+    return false;
+  }
+
+  stall.stalledChecks++;
+
+  return (
+    stall.stalledChecks >= QUEST_MAX_STALL_CHECKS
+    || now - stall.lastProgressAt >= QUEST_STALL_NO_PROGRESS_MS
+  );
+}
+
+function isStalledError(err: unknown): boolean {
+  return typeof err === "object" && err !== null && (err as { stalled?: unknown }).stalled === true;
+}
 
 async function processQuest(
   state: QuestStateI,
@@ -31,6 +71,7 @@ async function processQuest(
     name: state.questName,
   };
 
+  const stall = createStallState(state.currentProgress, Date.now());
   let attempts = 0;
 
   while (!state.completed) {
@@ -67,6 +108,17 @@ async function processQuest(
       attempts = 0;
 
       if (!state.completed) {
+        const now = Date.now();
+
+        if (recordStallCheck(stall, state.currentProgress, now)) {
+          const stallError = new Error(
+            `Quest stalled: no progress for ${now - stall.lastProgressAt}ms `
+            + `over ${stall.stalledChecks} steps on quest ID: ${state.quest.id}`,
+          ) as Error & { stalled: true };
+          stallError.stalled = true;
+          throw stallError;
+        }
+
         const sleepTime = isVideo
           ? 1_000 + Math.random() * 500
           : QUEST_HEARTBEAT_INTERVAL + Math.random() * QUEST_HEARTBEAT_JITTER;
@@ -76,6 +128,7 @@ async function processQuest(
     } catch (err: unknown) {
       return {
         success: false,
+        outcome: isStalledError(err) ? "stalled" : "failed",
         quest,
         error: err instanceof Error ? err : new Error(String(err)),
       };
@@ -84,6 +137,7 @@ async function processQuest(
 
   return {
     success: true,
+    outcome: "completed",
     quest,
     error: null,
   };
@@ -186,7 +240,7 @@ export async function runQuestCode(webpackRequire: WebpackRequire): Promise<void
           id: result.quest.id,
           name: result.quest.name,
           completed: result.success,
-          status: result.success ? "completed" : "failed",
+          status: result.outcome,
         });
         await flushLogs(logger);
 

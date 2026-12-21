@@ -40,6 +40,8 @@ export const QUEST_RETRY_MAX_DELAY = 30_000;
 export const QUEST_HEARTBEAT_INTERVAL = 25_000;
 export const QUEST_HEARTBEAT_JITTER = 5_000;
 export const QUEST_HEARTBEAT_MIN_SPACING = 2_000;
+export const QUEST_STALL_NO_PROGRESS_MS = 90_000;  // Orion-pattern abort window (§7.4)
+export const QUEST_MAX_STALL_CHECKS = 10;          // consecutive no-progress steps before stall
 // Endpoint URLs
 export const QUEST_VPROGRESS_URL = "/quests/{ID}/video-progress";  // replace the {ID}
 export const QUEST_HEARTBEAT_URL = "/quests/{ID}/heartbeat";       // replace the {ID}
