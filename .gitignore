@@ -1,4 +1,9 @@
 _metadata
 
+# Agents
+.claude/
+.hermes/
+
 **/node_modules/
 dist/
+.worktrees/
