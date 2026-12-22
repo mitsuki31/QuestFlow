@@ -1,7 +1,8 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { build as esbuild, type BuildOptions } from "esbuild";
-import { generateManifest } from "./build-manifest.js";
+import { buildRulesJson, generateManifest } from "./build-manifest.js";
+import { ELECTRON_USER_AGENT } from "../src/constants.js";
 
 const ROOT_DIR = path.resolve(import.meta.dirname, "..");
 const DIST_DIR = path.join(ROOT_DIR, "dist");
@@ -103,6 +104,13 @@ async function postbuild(targetDir: string): Promise<void> {
 
     console.info(`[esbuild:postbuild] :: Copied '${path.relative(ROOT_DIR, source)}' to '${path.relative(ROOT_DIR, outbase)}' directory recursively`);
   }
+
+  // Sync the DNR rule User-Agent from ELECTRON_USER_AGENT and strip JSONC
+  // comments so dist rules.json stays strict JSON.
+  const rulesPath = path.join(targetDir, "rules.json");
+  const rulesSource = await fs.readFile(rulesPath, "utf8");
+  await fs.writeFile(rulesPath, buildRulesJson(rulesSource, ELECTRON_USER_AGENT), "utf8");
+  console.info(`[esbuild:postbuild] :: Synced '${path.relative(ROOT_DIR, rulesPath)}' User-Agent from ELECTRON_USER_AGENT`);
 }
 
 async function build(): Promise<void> {

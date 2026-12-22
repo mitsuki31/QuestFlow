@@ -16,7 +16,8 @@ export const QF_AUTHORS = [
 /** Discord target domains */
 export const DISCORD_DOMAINS = [
   "discord.com",
-  "canary.discord.com"
+  "canary.discord.com",
+  "ptb.discord.com"
 ] as const;
 
 /** Electron User-Agent */
@@ -32,7 +33,9 @@ export const ELECTRON_UA_VERSIONS = (() => {
 })();
 
 export const QUEST_MAX_CONCURRENCY = 3;  // Preventing from rate limit errors
+// Bounds the Discord webpack-runtime wait (waitForWebpack): poll interval in ms.
 export const QUEST_CHECK_INTERVAL = 100;
+// Bounds the Discord webpack-runtime wait (waitForWebpack): max attempts x QUEST_CHECK_INTERVAL ms (~10 s).
 export const QUEST_MAX_ATTEMPTS = 100;
 export const QUEST_RETRY_MAX_ATTEMPTS = 15;
 export const QUEST_RETRY_BASE_DELAY = 2_000;

@@ -178,8 +178,8 @@ DO NOT debug against discord.com as an AI agent — automated actions may suspen
 
 ### Quest Processing (`src/content/quest-code/`)
 - **Routing**: `runner.ts` treats `WATCH_VIDEO*` as video; every other supported type uses heartbeat.
-- **Video**: POST `/quests/{id}/video-progress` with `{ timestamp }`; each step advances by `1 + Math.random()` capped at the target, ~1–1.5s apart. When complete, a final POST sets `timestamp` to `secondsNeeded` if the last step fell short.
-- **Heartbeat** (play/stream/activity): POST `/quests/{id}/heartbeat` with `stream_key` (or `application_id` for `PLAY_ON_DESKTOP`), then read server progress; ~25s plus up to 5s jitter, globally serialized with ≥2s spacing (`scheduleHeartbeatRequest`), plus a terminal heartbeat after completion.
+- **Video**: POST `/quests/{id}/video-progress` with `{ timestamp }`; each step advances by the real elapsed seconds since the last POST (±1s jitter, clamped at 0), paced 7–9.5s apart via `QUEST_VIDEO_INTERVAL_MIN` + `QUEST_VIDEO_INTERVAL_JITTER`. When complete, a final POST sets `timestamp` to `secondsNeeded` if the last step fell short.
+- **Heartbeat** (play/stream/activity): POST `/quests/{id}/heartbeat` with `stream_key` (or `application_id` for `PLAY_ON_DESKTOP`), then read server progress; ~25s plus up to 5s jitter, serialized per quest key with ≥2s spacing (`scheduleHeartbeatRequest`, `QUEST_HEARTBEAT_MIN_SPACING`), plus a terminal heartbeat after completion.
 - **Retry**: up to `QUEST_RETRY_MAX_ATTEMPTS` (15) consecutive failures, exponential backoff from `QUEST_RETRY_BASE_DELAY` (2s) to `QUEST_RETRY_MAX_DELAY` (30s) plus jitter; the counter resets after a successful step; 400/401/403/404/409/410 are non-retryable; 429 honors `retry_after` with a 2s floor.
 - **Parallel**: `runner.ts` enqueues all `toRun` quests into `TaskQueue` (`src/utils/queue.ts`) with concurrency `QUEST_MAX_CONCURRENCY` (3), awaits `queue.awaitDrain()`, then logs the collected results. Do not replace this with unconstrained `Promise.all` (rate-limit risk).
 - **Progress target**: `QuestStateI.secondsNeeded` comes from `taskData.target` and is both the processor's completion target and the panel's progress denominator. It is not a reliable video-runtime or completion-time estimate; do not change it merely to alter presentation.
@@ -317,7 +317,7 @@ Triggers on push to master and pull requests:
 4. Verifies artifacts with `unzip -l`
 5. Uploads Chrome and Firefox ZIPs as artifacts
 
-`npm run build` includes typecheck; CI has no test step.
+`npm run build` includes typecheck; CI also runs `npm test` (`.github/workflows/build.yml`).
 
 ### Release Workflow (`.github/workflows/release.yml`)
 Triggers on published GitHub releases:
@@ -340,9 +340,9 @@ Triggers on published GitHub releases:
 - **Packaging target**: plain `npm run package` packages the `dist/` root; after `--all` that includes both browser folders. Use `package:chrome` / `package:firefox`.
 - **Dual-build manifest**: standalone `build:manifest` writes to `dist/` by default; pass `--output dist/chrome` or `--output dist/firefox`.
 - **Quest concurrency cap**: quests run via `TaskQueue` with `QUEST_MAX_CONCURRENCY` (3); do not replace with unconstrained `Promise.all`.
-- **Heartbeat serialization**: all heartbeat POSTs share one queue with `QUEST_HEARTBEAT_MIN_SPACING` (2s); do not bypass `scheduleHeartbeatRequest` or parallelize them.
+- **Heartbeat serialization**: heartbeat POSTs are serialized per quest key (`stream_key`/`application_id`, fallback quest ID) with `QUEST_HEARTBEAT_MIN_SPACING` (2s); do not bypass `scheduleHeartbeatRequest` or parallelize them.
 - **Version source of truth** is `PROJECT.ini`, not `package.json` (which stays `0.0.0`).
-- **Stale doc**: `src/content/quest-home/README.md` lists removed modules; trust the current tree and this file instead.
+- **DNR UA single source**: `public/rules.json` carries a JSONC comment; the build syncs its User-Agent from `ELECTRON_USER_AGENT` and strips comments so `dist/*/rules.json` stays strict JSON.
 
 ## License
 
