@@ -33,6 +33,8 @@ export const ELECTRON_UA_VERSIONS = (() => {
 })();
 
 export const QUEST_MAX_CONCURRENCY = 3;  // Preventing from rate limit errors
+// Stagger between quest enqueues so first POSTs don't fire in lockstep (§6.1).
+export const QUEST_REQUEST_STAGGER_MS = 500;
 // Bounds the Discord webpack-runtime wait (waitForWebpack): poll interval in ms.
 export const QUEST_CHECK_INTERVAL = 100;
 // Bounds the Discord webpack-runtime wait (waitForWebpack): max attempts x QUEST_CHECK_INTERVAL ms (~10 s).

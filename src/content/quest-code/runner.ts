@@ -3,6 +3,7 @@ import {
   QUEST_HEARTBEAT_JITTER,
   QUEST_MAX_CONCURRENCY,
   QUEST_MAX_STALL_CHECKS,
+  QUEST_REQUEST_STAGGER_MS,
   QUEST_RETRY_BASE_DELAY,
   QUEST_RETRY_MAX_ATTEMPTS,
   QUEST_RETRY_MAX_DELAY,
@@ -237,6 +238,8 @@ export async function runQuestCode(webpackRequire: WebpackRequire): Promise<void
       logger.info(`Quest <${state.quest.id}>: ${state.questName}`);
 
       queue.enqueue(async () => {
+        logger.info(`Starting quest <${state.quest.id}>: ${state.questName}`);
+
         sendUpdate("QUEST_UPDATE", {
           id: state.quest.id,
           name: state.questName,
@@ -261,9 +264,9 @@ export async function runQuestCode(webpackRequire: WebpackRequire): Promise<void
         return result;
       });
 
-      // Stagger quest starts (~0.5 s between enqueues) so quests don't
-      // begin their first POSTs in lockstep. Never await enqueue() itself.
-      await sleep(500);
+      // Stagger quest starts so quests don't begin their first POSTs in
+      // lockstep. Never await enqueue() itself.
+      await sleep(QUEST_REQUEST_STAGGER_MS);
     }
 
     await queue.awaitDrain();

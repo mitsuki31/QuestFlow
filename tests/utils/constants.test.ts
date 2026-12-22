@@ -3,6 +3,7 @@ import assert from "node:assert";
 import {
   QUEST_HEARTBEAT_INTERVAL,
   QUEST_HEARTBEAT_JITTER,
+  QUEST_REQUEST_STAGGER_MS,
   QUEST_VIDEO_INTERVAL_JITTER,
   QUEST_VIDEO_INTERVAL_MIN,
 } from "#/constants";
@@ -19,4 +20,8 @@ test("QUEST_VIDEO_INTERVAL cadence constants produce 7–9.5 s spacing", () => {
 test("heartbeat cadence constants are unchanged (~25–30 s, already consensus)", () => {
   assert.equal(QUEST_HEARTBEAT_INTERVAL, 25_000);
   assert.equal(QUEST_HEARTBEAT_JITTER, 5_000);
+});
+
+test("QUEST_REQUEST_STAGGER_MS is 500 ms", () => {
+  assert.equal(QUEST_REQUEST_STAGGER_MS, 500);
 });
