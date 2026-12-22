@@ -231,6 +231,16 @@ export async function processVideoStep(
 ): Promise<StepResult> {
   const { quest, secondsNeeded, currentProgress } = state;
 
+  // Guard: a degenerate target must never "complete" a quest without a real
+  // POST (e.g. secondsNeeded 0 satisfies currentProgress >= secondsNeeded).
+  if (!Number.isFinite(secondsNeeded) || secondsNeeded <= 0) {
+    const error = new Error(
+      `Invalid video target duration ${secondsNeeded} for quest ${quest.id}.`,
+    );
+    logger.warn(error.message);
+    return { ok: false, retryable: false, error };
+  }
+
   const elapsedMs = lastVideoAtMs != null ? Math.max(0, Date.now() - lastVideoAtMs) : QUEST_VIDEO_INTERVAL_MIN;
   // Honest timestamp delta: real elapsed seconds since the last POST, ±1 s jitter,
   // clamped at 0 so sub-second elapsed can never rewind progress below currentProgress.

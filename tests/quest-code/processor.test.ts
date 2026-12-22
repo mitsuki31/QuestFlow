@@ -212,6 +212,23 @@ test("processVideoStep classifies a network error as retryable", async () => {
   assert.match(result.error!.message, /network down/);
 });
 
+test("processVideoStep fails non-retryably on invalid targets without POSTing", async () => {
+  for (const secondsNeeded of [0, -5, NaN, Infinity]) {
+    logger.drainEntries();
+    const api = recordingApi(() => ({}));
+    const state = makeState({ secondsNeeded });
+    const result = await expectProcessResult(processVideoStep(state, api));
+
+    assert.equal(result.retryable, false, `secondsNeeded ${String(secondsNeeded)}`);
+    assert.match(result.error!.message, /invalid video target/i);
+    assert.equal(api.calls.length, 0, `unexpected POST for ${String(secondsNeeded)}`);
+    assert.ok(
+      logger.getEntries().some(e => e.level === "warn"),
+      `no warn logged for ${String(secondsNeeded)}`,
+    );
+  }
+});
+
 test("buildHeartbeatBody builds desktop and stream bodies", () => {
   const state = makeState({ taskType: "PLAY_ON_DESKTOP", applicationId: "app-1" });
   const stores = { questsStore: {} as QuestScoreI } as unknown as QuestStores;
