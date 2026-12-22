@@ -7,6 +7,26 @@ chrome.runtime.onInstalled.addListener(() => {
   console.info("QuestFlow extension installed");
 });
 
+/**
+ * QuestFlow background message contract.
+ *
+ * `sendResponse` is called exactly once per message. The listener returns
+ * `SUCCESS` (`true`) when the response is sent asynchronously (or already sent
+ * synchronously), and `FAIL` (`false`) for synchronous rejections.
+ *
+ * Actions:
+ * - `getVersion`: sends `{ version }` (manifest version) synchronously and
+ *   returns `SUCCESS`.
+ * - `resolveQuestAccount`: rejects non-Discord tabs with
+ *   `{ success: false, error: "Invalid Discord tab" }` and returns `FAIL`;
+ *   otherwise injects `account-code.js` into the sender tab and returns
+ *   `SUCCESS` while the injection settles to `{ success: true }` or
+ *   `{ success: false, error }`.
+ * - `executeQuestCode`: same response shape as `resolveQuestAccount`; stamps
+ *   `window.__QUEST_VERSION`, then injects `quest-code.js`.
+ * - any other action: sends `{ success: false, error: "Unknown action" }` and
+ *   returns `FAIL`.
+ */
 chrome.runtime.onMessage.addListener(function (request, sender, sendResponse) {
   const manifest = chrome.runtime.getManifest();
 
