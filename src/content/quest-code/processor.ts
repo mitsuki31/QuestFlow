@@ -56,10 +56,12 @@ export async function scheduleHeartbeatRequest<T>(
       return await Promise.race([
         fn(),
         new Promise<never>((_resolve, reject) => {
-          timer = setTimeout(
-            () => reject(new Error("Heartbeat request timed out")),
-            timeoutMs,
-          );
+          timer = setTimeout(() => {
+            logger.warn(
+              `Heartbeat request for ${key} timed out after ${timeoutMs}ms; pending request abandoned.`,
+            );
+            reject(new Error("Heartbeat request timed out"));
+          }, timeoutMs);
         }),
       ]);
     } finally {

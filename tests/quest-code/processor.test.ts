@@ -336,6 +336,21 @@ test("scheduleHeartbeatRequest times out a hung request and unblocks its key", a
   assert.equal(result, "ok");
 });
 
+test("scheduleHeartbeatRequest warns when it abandons a hung request", async () => {
+  logger.drainEntries();
+  await assert.rejects(
+    scheduleHeartbeatRequest(() => new Promise<never>(() => {}), "quest-abandon", 20),
+    /Heartbeat request timed out/,
+  );
+
+  assert.ok(
+    logger
+      .getEntries()
+      .some(e => e.level === "warn" && e.message.includes("quest-abandon")),
+    "expected a warn naming the abandoned heartbeat key",
+  );
+});
+
 test("classifyStepError treats heartbeat timeouts as retryable", () => {
   const result = classifyStepError(new Error("Heartbeat request timed out"), "ctx");
   if (result.ok) throw new Error("expected failure");
