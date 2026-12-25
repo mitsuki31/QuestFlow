@@ -126,6 +126,13 @@ The extension spoofs your user-agent to make Discord think you're using the desk
 >
 > **Note:** This setting cannot be used to disable signature enforcement in standard Firefox Stable and Beta releases. Extensions must be signed by Mozilla in these editions. You can use temporary installation through `about:debugging` for development and testing.
 
+## Requirements
+
+- Chromium-based browser or Firefox-based browser
+- A Discord account with quests available
+- Accepted quests on the `/quest-home` or `/quests` page
+- Node.js 24.2+ when building from source
+
 ## Installation
 
 The extension can be installed in two ways.
@@ -207,13 +214,6 @@ The extension automatically detects supported active quests and processes them c
 ### Understanding panel progress
 
 The panel shows progress reported by Discord's quest configuration and APIs. For video quests, a value such as `0s / 112s` is Discord's required quest-progress target, **not** the video's runtime or an estimate of how long the video itself takes to watch. Discord may update this progress with a delay (so don't worry if it looks stuck), and a stalled value means the extension has not received newer quest progress from Discord.
-
-## Requirements
-
-- Chromium-based browser or Firefox-based browser
-- A Discord account with quests available
-- Accepted quests on the `/quest-home` or `/quests` page
-- Node.js 24.2+ when building from source
 
 ## How It Works
 
