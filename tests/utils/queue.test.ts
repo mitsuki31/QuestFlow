@@ -72,6 +72,49 @@ test("TaskQueue runs FIFO and awaitDrain settles everything", async () => {
   assert.equal(drainResolved, true);
 });
 
+test("TaskQueue awaitDrain waits for every task, not the first settle", async () => {
+  const queue = new TaskQueue<number>(1);
+  const releases: (() => void)[] = [];
+  const gates = Array.from({ length: 3 }, () => {
+    let release!: () => void;
+    const gate = new Promise<void>(resolve => {
+      release = resolve;
+    });
+    releases.push(release);
+    return gate;
+  });
+
+  for (const gate of gates) {
+    void queue.enqueue(async () => {
+      await gate;
+      return 1;
+    });
+  }
+
+  let drainResolved = false;
+  void queue
+    .awaitDrain()
+    .then(() => {
+      drainResolved = true;
+    });
+
+  // Release only the first task: the second is now running, the third pending.
+  releases[0]!();
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.equal(drainResolved, false, "drain resolved after first settle");
+
+  // Release the second task: the third is still running.
+  releases[1]!();
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.equal(drainResolved, false, "drain resolved before all tasks settled");
+
+  // Release the last task: queue empty and idle, drain resolves.
+  releases[2]!();
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.equal(drainResolved, true);
+  await queue.awaitDrain();
+});
+
 test("TaskQueue rejected task does not hang the queue", async () => {
   const queue = new TaskQueue<number>(2);
   const results: number[] = [];
