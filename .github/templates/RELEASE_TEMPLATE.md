@@ -18,6 +18,8 @@
      and attach `QuestFlow-v{version}-chrome.zip` and `QuestFlow-v{version}-firefox.zip`.
 -->
 
+<!--[TEMPLATE::BEGIN]-->
+
 # QuestFlow v{version}
 
 ## What's Changed
@@ -33,11 +35,11 @@
 | Browser | Browser Engine | Supported Edition | Tested |
 | ------------- | -------------- | ----------------- | :----: |
 | Google Chrome | Chromium | All editions | ✅ |
-| Microsoft Edge | Chromium | All editions | ❌ |
+| Microsoft Edge | Chromium | All editions | ✅ |
 | Brave Browser | Chromium | All editions | ✅ |
 | Zen Browser | Firefox | Stable | ✅ |
 | Mozilla Firefox | Firefox | Developer Edition | ❌ |
-| Mozilla Firefox | Firefox | Nightly | ❌ |
+| Mozilla Firefox | Firefox | Nightly | ✅ |
 | Mozilla Firefox | Firefox | ESR | ❌ |
 
 > [!IMPORTANT]
@@ -50,6 +52,13 @@
 >
 > **Note:** This setting cannot be used to disable signature enforcement in standard Firefox Stable and Beta releases. Extensions must be signed by Mozilla in these editions. You can use temporary installation through `about:debugging` for development and testing.
 
+## Requirements
+
+- Chromium-based browser or Firefox-based browser
+- A Discord account with quests available
+- Accepted quests on the `/quest-home` or `/quests` page
+- Node.js 24.2+ when building from source
+
 ## Installation
 
 Download the appropriate ZIP archive for your browser from the **Assets** section below.
@@ -58,6 +67,8 @@ Download the appropriate ZIP archive for your browser from the **Assets** sectio
 
 1. Download the ZIP archive with the `-chrome` suffix (`QuestFlow-v{version}-chrome.zip`).
 2. Extract the downloaded ZIP archive.
+   - For Windows (using WinRAR), use the **Extract Here** option.
+   - For Linux (using `unrar`): `unrar x <file.zip>`
 3. Open your Chromium-based browser and navigate to `chrome://extensions/`.
 4. Enable **Developer mode**.
 5. Click **Load unpacked** and select the extracted extension folder.
@@ -71,3 +82,5 @@ Download the appropriate ZIP archive for your browser from the **Assets** sectio
 2. Open your Firefox-based browser and navigate to `about:addons`.
 3. Click the gear icon to open the settings menu, then select **Install Add-on From File...**.
 4. Select the downloaded ZIP archive.
+
+<!--[TEMPLATE::END]-->
