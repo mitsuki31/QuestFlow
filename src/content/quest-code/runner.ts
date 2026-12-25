@@ -270,7 +270,6 @@ export async function runQuestCode(webpackRequire: WebpackRequire): Promise<void
     }
 
     await queue.awaitDrain();
-    await flushLogs(logger);
 
     // Get total success and failed quests
     const totalSuccess = questResults.filter(res => res.success).length;
@@ -283,6 +282,9 @@ export async function runQuestCode(webpackRequire: WebpackRequire): Promise<void
       );
       if (!result.success) logger.error(`Quest ${result.quest.id} failed`, result.error);
     });
+
+    // Flush after the summary so result lines reach the panel.
+    await flushLogs(logger);
   } catch (error) {
     logger.error("Unexpected error during quest automation.", error);
     await flushLogs(logger);
