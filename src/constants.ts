@@ -16,7 +16,8 @@ export const QF_AUTHORS = [
 /** Discord target domains */
 export const DISCORD_DOMAINS = [
   "discord.com",
-  "canary.discord.com"
+  "canary.discord.com",
+  "ptb.discord.com"
 ] as const;
 
 /** Electron User-Agent */
@@ -32,7 +33,11 @@ export const ELECTRON_UA_VERSIONS = (() => {
 })();
 
 export const QUEST_MAX_CONCURRENCY = 3;  // Preventing from rate limit errors
+// Stagger between quest enqueues so first POSTs don't fire in lockstep (§6.1).
+export const QUEST_REQUEST_STAGGER_MS = 500;
+// Bounds the Discord webpack-runtime wait (waitForWebpack): poll interval in ms.
 export const QUEST_CHECK_INTERVAL = 100;
+// Bounds the Discord webpack-runtime wait (waitForWebpack): max attempts x QUEST_CHECK_INTERVAL ms (~10 s).
 export const QUEST_MAX_ATTEMPTS = 100;
 export const QUEST_RETRY_MAX_ATTEMPTS = 15;
 export const QUEST_RETRY_BASE_DELAY = 2_000;
@@ -40,6 +45,10 @@ export const QUEST_RETRY_MAX_DELAY = 30_000;
 export const QUEST_HEARTBEAT_INTERVAL = 25_000;
 export const QUEST_HEARTBEAT_JITTER = 5_000;
 export const QUEST_HEARTBEAT_MIN_SPACING = 2_000;
+export const QUEST_STALL_NO_PROGRESS_MS = 90_000;  // Orion-pattern abort window (§7.4)
+export const QUEST_MAX_STALL_CHECKS = 10;          // consecutive no-progress steps before stall
+export const QUEST_VIDEO_INTERVAL_MIN = 7_000;
+export const QUEST_VIDEO_INTERVAL_JITTER = 2_500;  // → 7–9.5 s, matching Orion rnd(7000,9500)
 // Endpoint URLs
 export const QUEST_VPROGRESS_URL = "/quests/{ID}/video-progress";  // replace the {ID}
 export const QUEST_HEARTBEAT_URL = "/quests/{ID}/heartbeat";       // replace the {ID}

@@ -1,4 +1,4 @@
-import { QUEST_HEARTBEAT_MIN_SPACING } from "../../constants";
+import { QUEST_HEARTBEAT_MIN_SPACING, QUEST_VIDEO_INTERVAL_MIN } from "../../constants";
 import type {
   ChannelStore,
   DiscordApi,
@@ -14,32 +14,68 @@ import { notifyUI } from "../../shared/messaging";
 import { logger, questUrl, sleep } from "../../utils";
 import { getChannelId } from "./state";
 
+export function isApiModule(value: unknown): value is Record<string, unknown> {
+  if (typeof value !== "object" || value === null) return false;
+
+  const record = value as Record<string, unknown>;
+  return (
+    Object.prototype.hasOwnProperty.call(record, "get")
+    && typeof record.get === "function"
+    && Object.prototype.hasOwnProperty.call(record, "post")
+    && typeof record.post === "function"
+  );
+}
+
 export type StepResult =
   | { ok: true }
-  | { ok: false; retryable: boolean; retryAfterMs?: number | undefined; error: Error };
+  | { ok: false; retryable: boolean; retryAfterMs?: number; error: Error };
 
 const NON_RETRYABLE_STATUSES = new Set([400, 401, 403, 404, 409, 410]);
 
-let heartbeatQueue: Promise<void> = Promise.resolve();
-let lastHeartbeatAt = 0;
+export const HEARTBEAT_REQUEST_TIMEOUT = 30_000;
 
-async function scheduleHeartbeatRequest<T>(fn: () => Promise<T>): Promise<T> {
-  const run = heartbeatQueue.then(async () => {
-    const elapsed = Date.now() - lastHeartbeatAt;
+// ponytail: keys are stream/application IDs, bounded by the quests in one page session.
+// Add eviction (delete when the chain settles) only if long-lived sessions ever grow this.
+const heartbeatQueues = new Map<string, Promise<unknown>>();
+const lastHeartbeatAt = new Map<string, number>();
+
+export async function scheduleHeartbeatRequest<T>(
+  fn: () => Promise<T>,
+  key: string,
+  timeoutMs: number = HEARTBEAT_REQUEST_TIMEOUT,
+): Promise<T> {
+  const run = (heartbeatQueues.get(key) ?? Promise.resolve()).then(async () => {
+    const elapsed = Date.now() - (lastHeartbeatAt.get(key) ?? 0);
     if (elapsed < QUEST_HEARTBEAT_MIN_SPACING) {
       await sleep(QUEST_HEARTBEAT_MIN_SPACING - elapsed);
     }
 
+    let timer: ReturnType<typeof setTimeout> | undefined;
+
     try {
-      return await fn();
+      return await Promise.race([
+        fn(),
+        new Promise<never>((_resolve, reject) => {
+          timer = setTimeout(() => {
+            logger.warn(
+              `Heartbeat request for ${key} timed out after ${timeoutMs}ms; pending request abandoned.`,
+            );
+            reject(new Error("Heartbeat request timed out"));
+          }, timeoutMs);
+        }),
+      ]);
     } finally {
-      lastHeartbeatAt = Date.now();
+      if (timer !== undefined) clearTimeout(timer);
+      lastHeartbeatAt.set(key, Date.now());
     }
   });
 
-  heartbeatQueue = run.then(
-    () => undefined,
-    () => undefined,
+  heartbeatQueues.set(
+    key,
+    run.then(
+      () => undefined,
+      () => undefined,
+    ),
   );
 
   return run;
@@ -99,6 +135,11 @@ export function classifyStepError(error: unknown, context: string): StepResult {
   };
 }
 
+/** Spacing key: the Discord rate-limit identity, not the quest. */
+function heartbeatKey(body: Record<string, unknown>, fallback: string): string {
+  return String(body.stream_key ?? body.application_id ?? fallback);
+}
+
 export function buildHeartbeatBody(
   state: QuestStateI,
   stores: QuestStores,
@@ -146,10 +187,18 @@ export function loadStores(webpackRequire: WebpackRequire): QuestStores | null {
         (value as any)?.getSFWDefaultChannel,
     );
 
-    const apiModule = findModule<Record<string, unknown>>(
-      webpackRequire, (value): value is Record<string, unknown> =>
+    // Fast path: Discord's Bo/tn-shaped API module wrapper.
+    let apiModule = findModule<Record<string, unknown>>(
+      webpackRequire,
+      (value): value is Record<string, unknown> =>
         (value as any)?.Bo?.get || (value as any)?.tn?.get,
     );
+
+    // Fallback: shape-based discovery for renamed or inlined API modules
+    // whose exports directly expose get/post/del-style functions.
+    if (!apiModule) {
+      apiModule = findModule(webpackRequire, isApiModule);
+    }
 
     if (!questsStore || !apiModule) return null;
 
@@ -178,21 +227,50 @@ export function loadStores(webpackRequire: WebpackRequire): QuestStores | null {
 export async function processVideoStep(
   state: QuestStateI,
   api: DiscordApi,
+  /** ms since the last video-progress POST for this quest; defaults to one cadence. */
+  lastVideoAtMs?: number,
+  attempt: number = 1,
 ): Promise<StepResult> {
   const { quest, secondsNeeded, currentProgress } = state;
 
+  // Guard: a degenerate target must never "complete" a quest without a real
+  // POST (e.g. secondsNeeded 0 satisfies currentProgress >= secondsNeeded).
+  if (!Number.isFinite(secondsNeeded) || secondsNeeded <= 0) {
+    const error = new Error(
+      `Invalid video target duration ${secondsNeeded} for quest ${quest.id}.`,
+    );
+    logger.warn(error.message);
+    return { ok: false, retryable: false, error };
+  }
+
+  const elapsedMs = lastVideoAtMs != null ? Math.max(0, Date.now() - lastVideoAtMs) : QUEST_VIDEO_INTERVAL_MIN;
+  // Honest timestamp delta: real elapsed seconds since the last POST, ±1 s jitter,
+  // clamped at 0 so sub-second elapsed can never rewind progress below currentProgress.
+  const progressDelta = Math.max(0, elapsedMs / 1000 + (Math.random() * 2 - 1));
+
   const nextTime = Math.min(
     secondsNeeded,
-    currentProgress + 1 + Math.random(),
+    currentProgress + progressDelta,
   );
 
   try {
+    logger.debug(`POST ${questUrl("video_progress", quest.id)}`, {
+      questId: quest.id,
+      attempt,
+    });
     const response = await api.post({
       url: questUrl("video_progress", quest.id),
       body: { timestamp: nextTime },
     });
 
     state.currentProgress = nextTime;
+    state.lastResponse = response.body;
+
+    logger.debug("Response", {
+      questId: quest.id,
+      status: response.body ? "ok" : "empty",
+      progress: state.currentProgress,
+    });
 
     const completed = response.body?.completed_at != null
       || state.currentProgress >= secondsNeeded;
@@ -213,9 +291,20 @@ export async function processVideoStep(
 
     if (nextTime < secondsNeeded) {
       try {
-        await api.post({
+        logger.debug(`POST ${questUrl("video_progress", quest.id)}`, {
+          questId: quest.id,
+          attempt,
+        });
+        const finalResponse = await api.post({
           url: questUrl("video_progress", quest.id),
           body: { timestamp: secondsNeeded },
+        });
+        state.lastResponse = finalResponse.body;
+
+        logger.debug("Response", {
+          questId: quest.id,
+          status: finalResponse.body ? "ok" : "empty",
+          progress: state.currentProgress,
         });
       } catch (finalError) {
         logger.warn(`Final video progress update failed for ${quest.id}.`, finalError);
@@ -234,6 +323,7 @@ export async function processVideoStep(
 export async function processHeartbeatStep(
   state: QuestStateI,
   stores: QuestStores,
+  attempt: number = 1,
 ): Promise<StepResult> {
   const { api } = stores;
   const { quest, taskType, secondsNeeded } = state;
@@ -249,12 +339,23 @@ export async function processHeartbeatStep(
   }
 
   try {
-    const response = await scheduleHeartbeatRequest(() =>
-      api.post({
-        url: questUrl("heartbeat", quest.id),
-        body: buildHeartbeatBody(state, stores, false),
-      }),
+    const body = buildHeartbeatBody(state, stores, false);
+    logger.debug(`POST ${questUrl("heartbeat", quest.id)}`, {
+      questId: quest.id,
+      attempt,
+    });
+    const response = await scheduleHeartbeatRequest(
+      () => api.post({ url: questUrl("heartbeat", quest.id), body }),
+      heartbeatKey(body, quest.id),
     );
+
+    state.lastResponse = response.body;
+
+    logger.debug("Response", {
+      questId: quest.id,
+      status: response.body ? "ok" : "empty",
+      progress: state.currentProgress,
+    });
 
     const rawProgress =
       response.body?.progress?.[taskType]?.value
@@ -285,12 +386,22 @@ export async function processHeartbeatStep(
     state.completed = true;
 
     try {
-      await scheduleHeartbeatRequest(() =>
-        api.post({
-          url: questUrl("heartbeat", quest.id),
-          body: buildHeartbeatBody(state, stores, true),
-        }),
+      const terminalBody = buildHeartbeatBody(state, stores, true);
+      logger.debug(`POST ${questUrl("heartbeat", quest.id)}`, {
+        questId: quest.id,
+        attempt,
+      });
+      const terminalResponse = await scheduleHeartbeatRequest(
+        () => api.post({ url: questUrl("heartbeat", quest.id), body: terminalBody }),
+        heartbeatKey(terminalBody, quest.id),
       );
+      state.lastResponse = terminalResponse.body;
+
+      logger.debug("Response", {
+        questId: quest.id,
+        status: terminalResponse.body ? "ok" : "empty",
+        progress: state.currentProgress,
+      });
     } catch (terminalError) {
       logger.warn(`Terminal heartbeat failed for ${quest.id}.`, terminalError);
     }

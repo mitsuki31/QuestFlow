@@ -10,8 +10,8 @@ import { findModule } from "./modules";
  * exports when Discord renumbers the module.
  */
 const USER_STORE_MODULE_ID = "287809";
-const ACCOUNT_ID_WAIT_TIMEOUT_MS = 10_000;
-const ACCOUNT_ID_WAIT_INTERVAL_MS = 250;
+const ACCOUNT_ID_MAX_ATTEMPTS = 10;
+const ACCOUNT_ID_RETRY_DELAY_MS = 3_000;
 
 interface CurrentUser {
   id?: unknown;
@@ -20,6 +20,12 @@ interface CurrentUser {
 export interface CurrentUserStore {
   getCurrentUser: () => CurrentUser | null | undefined;
   getUser: (id: unknown) => unknown;
+}
+
+/** A UserStore plus which lookup path matched it. */
+interface UserStoreLookup {
+  store: CurrentUserStore;
+  path: "module 287809 fast path" | "findModule cache scan";
 }
 
 interface AccountLookupOptions {
@@ -60,7 +66,7 @@ function findUserStoreInExports(exports: unknown): CurrentUserStore | null {
 
 function findUserStore(
   webpackRequire: WebpackRequire,
-): CurrentUserStore | null {
+): UserStoreLookup | null {
   // Discord has shipped UserStore under module 287809 for several years.
   // Requiring it directly executes the store immediately instead of waiting
   // for the rest of the client to load it (BetterDiscord uses the same fast
@@ -70,14 +76,14 @@ function findUserStore(
     if (typeof webpackRequire === "function") {
       const loaded = webpackRequire(USER_STORE_MODULE_ID);
       const found = findUserStoreInExports(loaded);
-      if (found) return found;
+      if (found) return { store: found, path: "module 287809 fast path" };
     }
   } catch {
     // The module may not be registered yet; fall back to the cache scan.
   }
 
   const cached = findModule(webpackRequire, isUserStore);
-  return cached;
+  return cached ? { store: cached, path: "findModule cache scan" } : null;
 }
 
 function describeStoreLookup(webpackRequire: WebpackRequire): string {
@@ -101,14 +107,23 @@ function describeStoreLookup(webpackRequire: WebpackRequire): string {
   }
 }
 
+/** Store-method throws logged once per message so polling stays quiet. */
+const warnedStoreThrows = new Set<string>();
+
+function warnStoreThrowOnce(message: string, error: unknown): void {
+  if (warnedStoreThrows.has(message)) return;
+  warnedStoreThrows.add(message);
+  logger.warn(message, error);
+}
+
 export function getCurrentAccountId(
   webpackRequire: WebpackRequire,
   options: AccountLookupOptions = {},
 ): DiscordSnowflake | null {
   try {
-    const store = findUserStore(webpackRequire);
+    const lookup = findUserStore(webpackRequire);
 
-    if (!store) {
+    if (!lookup) {
       if (!options.quiet) {
         logger.warn(
           `Discord UserStore module was not found (${describeStoreLookup(webpackRequire)}).`,
@@ -117,7 +132,20 @@ export function getCurrentAccountId(
       return null;
     }
 
-    const userId: unknown = store.getCurrentUser()?.id;
+    const { store, path } = lookup;
+
+    // A throw from a store method means "not ready yet", not fatal: treat it
+    // as not-ready and let the caller keep polling.
+    let userId: unknown;
+    try {
+      userId = store.getCurrentUser()?.id;
+    } catch (error) {
+      warnStoreThrowOnce(
+        "Discord UserStore.getCurrentUser() threw; account ID not resolved yet.",
+        error,
+      );
+      return null;
+    }
 
     if (!isDiscordSnowflake(userId)) {
       if (!options.quiet) {
@@ -126,6 +154,7 @@ export function getCurrentAccountId(
       return null;
     }
 
+    logger.debug(`Resolved Discord account ID via ${path}.`);
     return userId;
   } catch (error) {
     if (!options.quiet) {
@@ -136,21 +165,19 @@ export function getCurrentAccountId(
 }
 
 /**
- * Waits briefly for Discord to finish initializing `UserStore`. The account
- * probe runs as soon as the webpack runtime exists, which can be before the
- * store module has been executed.
+ * Polls for Discord's `UserStore` until it resolves an account ID or the
+ * attempt budget is exhausted. Polling is quiet; a final non-quiet lookup
+ * logs the reason once after exhaustion.
+ *
+ * 10 attempts x 3 s = ~30 s worst case.
  */
 export async function waitForCurrentAccountId(
   webpackRequire: WebpackRequire,
-  timeoutMs = ACCOUNT_ID_WAIT_TIMEOUT_MS,
 ): Promise<DiscordSnowflake | null> {
-  const deadline = Date.now() + timeoutMs;
-
-  while (Date.now() < deadline) {
+  for (let attempt = 0; attempt < ACCOUNT_ID_MAX_ATTEMPTS; attempt++) {
     const accountId = getCurrentAccountId(webpackRequire, { quiet: true });
     if (accountId) return accountId;
-
-    await sleep(ACCOUNT_ID_WAIT_INTERVAL_MS);
+    await sleep(ACCOUNT_ID_RETRY_DELAY_MS);
   }
 
   // Log the final reason once, after polling is exhausted.

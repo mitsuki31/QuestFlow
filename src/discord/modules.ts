@@ -2,6 +2,7 @@ import type { ModuleFilter, WebpackRequire } from "../types";
 import { logger } from "../utils";
 
 const warnedLookupFailures = new Set<string>();
+const loggedLookupSuccesses = new Set<string>();
 
 function warnLookupFailure(message: string, error: unknown): void {
   if (warnedLookupFailures.has(message)) return;
@@ -66,6 +67,13 @@ export function findModule<T>(
 
       try {
         if (filter(candidate)) {
+          const successKey = `${moduleId}:${key}`;
+          if (!loggedLookupSuccesses.has(successKey)) {
+            loggedLookupSuccesses.add(successKey);
+            logger.debug(
+              `Discord module "${moduleId}": export "${key}" matched shape filter.`,
+            );
+          }
           return candidate;
         }
       } catch (error) {

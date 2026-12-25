@@ -35,6 +35,7 @@ export interface QuestStateI {
   channelId?: string | undefined;
   secondsNeeded: number;
   currentProgress: number;
+  lastResponse?: unknown;
   completed: boolean;
   enrolledAt: number;
   questName: string;
@@ -186,7 +187,7 @@ export interface QuestListItem {
   target: number;
   completed: boolean;
   taskType?: string;
-  status?: "queued" | "running" | "completed" | "failed";
+  status?: "queued" | "running" | "completed" | "failed" | "stalled";
 }
 
 export type QuestBadgeType = "video" | "play" | "stream" | "activity" | "unknown";
@@ -198,7 +199,7 @@ export interface QuestUpdateData {
   target: number;
   completed: boolean;
   taskType?: string;
-  status?: "queued" | "running" | "completed" | "failed";
+  status?: "queued" | "running" | "completed" | "failed" | "stalled";
 }
 
 export interface QuestMessage {

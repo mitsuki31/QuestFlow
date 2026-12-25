@@ -36,8 +36,9 @@ function seconds(value: number): string {
 const STATUS_ORDER: Record<string, number> = {
   running: 0,
   completed: 1,
-  failed: 2,
-  queued: 3,
+  stalled: 2,
+  failed: 3,
+  queued: 4,
 };
 
 function sortQuests(quests: QuestListItem[]): QuestListItem[] {
@@ -53,6 +54,7 @@ function statusText(quest: QuestListItem): string {
   if (quest.completed) return "DONE";
   if (quest.status === "queued") return "QUEUED";
   if (quest.status === "running") return "RUNNING";
+  if (quest.status === "stalled") return "STALLED";
   if (quest.status === "failed") return "FAILED";
   return progressText(quest);
 }

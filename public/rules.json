@@ -8,6 +8,7 @@
         {
           "header": "User-Agent",
           "operation": "set",
+          // Synced from ELECTRON_USER_AGENT in src/constants.ts at build time.
           "value": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) discord/1.0.9259 Chrome/148.0.7778.280 Electron/42.11.4 Safari/537.36"
         }
       ]

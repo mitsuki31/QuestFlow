@@ -45,7 +45,9 @@ export class TaskQueue<T> {
   private settle(): void {
     this.running--;
     this.resolved++;
-    this.notifyWaiters();
+    // Waiters are notified by drain() once the queue is empty and idle,
+    // not on every settle — otherwise awaitDrain() resolves after the
+    // first task completes while others are still running.
     this.drain();
   }
 

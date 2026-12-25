@@ -1,4 +1,5 @@
 import { SUPPORTED_TASKS } from "../../constants";
+import { logger } from "../../utils/logger";
 import type {
   ChannelStore,
   GuildChannelStore,
@@ -9,12 +10,18 @@ import type {
   TaskType,
 } from "../../types";
 
+/** Quest IDs already warned about for an unparseable `expiresAt`. */
+const invalidExpiryWarned = new Set<string>();
+
 export function getTaskConfig(quest: QuestI): QuestTaskConfig | undefined {
-  const v2 = quest.config.taskConfigV2;
+  const config = quest?.config;
+  if (!config) return undefined;
+
+  const v2 = config.taskConfigV2;
   if (v2?.tasks && Object.keys(v2.tasks).length > 0) {
     return v2;
   }
-  return quest.config.taskConfig ?? v2;
+  return config.taskConfig ?? v2;
 }
 
 export function getApplicationId(
@@ -24,17 +31,34 @@ export function getApplicationId(
   const taskConfig = getTaskConfig(quest);
   const taskData = taskConfig?.tasks[taskType];
 
-  return taskData?.applications?.[0]?.id ?? quest.config.application?.id;
+  return taskData?.applications?.[0]?.id ?? quest?.config?.application?.id;
 }
 
 export function getActiveQuests(questsStore: QuestScoreI): QuestI[] {
   return [...questsStore.quests.values()].filter(quest => {
-    const { config, userStatus } = quest;
+    const config = quest?.config;
+    if (!config) return false;
 
-    const isExpired = new Date(config.expiresAt).getTime() <= Date.now();
+    const { userStatus } = quest;
+
+    const expiresAt = new Date(config.expiresAt).getTime();
+    const isExpired = expiresAt <= Date.now();
+
+    // An unparseable expiry compares false, so the quest stays active; warn once.
+    if (Number.isNaN(expiresAt) && !invalidExpiryWarned.has(quest.id)) {
+      invalidExpiryWarned.add(quest.id);
+      logger.warn(`Quest ${quest.id} has an invalid expiry date; treating as not expired.`);
+    }
 
     const isCompleted = userStatus?.completedAt != null;
     const isEnrolled = userStatus?.enrolledAt != null;
+
+    const suspendedUntil = userStatus?.questAccessSuspendedUntil;
+    if (suspendedUntil != null) {
+      const until = new Date(suspendedUntil as string | number | Date).getTime();
+      // Invalid dates compare false, i.e. not suspended.
+      if (until > Date.now()) return false;
+    }
 
     const taskConfig = getTaskConfig(quest);
     if (!taskConfig) return false;
@@ -120,6 +144,6 @@ export function initializeQuestState(quest: QuestI): QuestStateI {
     enrolledAt: new Date(
       quest.userStatus?.enrolledAt ?? Date.now(),
     ).getTime(),
-    questName: quest.config.messages.questName,
+    questName: quest.config.messages?.questName ?? quest.id,
   } satisfies QuestStateI;
 }

@@ -67,7 +67,7 @@ src/
 
 ### Test Structure
 
-`tests/` mirrors `src/` for browser-free unit tests: `tests/utils/`, `tests/quest-code/`, and `tests/quest-home/`, plus `tests/helpers/fakes.ts` and `tests/helpers/types.ts` (hand-rolled typed fakes). `tsconfig.test.json` extends `tsconfig.json` and is the only config with the `#/*` → `src/*` path alias; `tests/**/*.ts` is not included in the root `tsconfig.json`.
+`tests/` mirrors `src/` for browser-free unit tests: `tests/background/`, `tests/discord/`, `tests/quest-code/`, `tests/quest-home/`, `tests/scripts/`, `tests/shared/`, and `tests/utils/`, plus `tests/helpers/fakes.ts` and `tests/helpers/types.ts` (hand-rolled typed fakes). `tsconfig.test.json` extends `tsconfig.json` and is the only config with the `#/*` → `src/*` path alias; `tests/**/*.ts` is not included in the root `tsconfig.json`.
 
 ### Build Outputs (`dist/`)
 
@@ -102,7 +102,7 @@ Single-browser builds output directly to `dist/` (default: Chrome).
 4. **`quest-code.js` waits for Discord's webpack runtime**, extracts `webpackRequire`
 5. **Finds Discord internal modules** (`QuestsStore`, `ChannelStore`, `GuildChannelStore`, API module, `UserStore`)
 6. **Filters active, uncompleted, supported quests** → initializes `QuestStateI[]`
-7. **Runs quests through a `TaskQueue` capped at `QUEST_MAX_CONCURRENCY` (3)** → each quest loops calling the API until complete; `window.__QUEST_RUNNING` prevents overlapping runs
+7. **Runs quests through a `TaskQueue` capped at `QUEST_MAX_CONCURRENCY` (3)**, starting each quest `QUEST_REQUEST_STAGGER_MS` apart → each quest loops calling the API until complete or stalled; `window.__QUEST_RUNNING` prevents overlapping runs
 8. **Progress updates (including task type) sent via `window.postMessage`**; the logger is drained with `flushLogs()` into `QUEST_LOG` messages. `quest-home.js` validates incoming messages, updates the UI panel, and appends log entries to its logger (`Copy logs` exports them)
 9. **Account probe**: `resolveQuestAccount` injects `account-code.js`, which posts `QUEST_ACCOUNT`; `quest-home.js` uses the snowflake to load/save per-account history in `localStorage` (`questflow.questHistory`, max 200 entries)
 
@@ -174,18 +174,24 @@ DO NOT debug against discord.com as an AI agent — automated actions may suspen
 `webpackChunkdiscord_app.push([[Symbol()], {}, require => require])` → obtain `webpackRequire` → `.pop()` → require `webpackRequire.c` to contain >10 modules. `waitForWebpack()` retries every `QUEST_CHECK_INTERVAL` (100ms) up to `QUEST_MAX_ATTEMPTS` (100); it temporarily deletes `window.$` and restores it.
 
 ### Module Finding (`src/discord/modules.ts`)
-`findModule()` iterates `webpackRequire.c`, reads every own export key (Discord's export suffixes vary), then tries the module root, applying a type-guard filter. Throwing getters/filters are caught and warned once per message. `loadStores()` (in `processor.ts`) probes prototype methods such as `getQuest`, `getAllThreadsForParent`, `getSFWDefaultChannel`, and `Bo.get`/`tn.get`; it returns `null` unless `questsStore` and `apiModule` are both found.
+`findModule()` iterates `webpackRequire.c`, reads every own export key (Discord's export suffixes vary), then tries the module root, applying a type-guard filter. Throwing getters/filters are caught and warned once per message. `findModule()` logs the winning module ID and export key when a type-guard matches (once per successful export), so a Discord update produces an actionable log line. `loadStores()` (in `processor.ts`) probes prototype methods such as `getQuest`, `getAllThreadsForParent`, and `getSFWDefaultChannel`; for the API module it tries the `Bo.get`/`tn.get` fast path first, then falls back to shape-based discovery via `isApiModule()` (an export exposing `get`/`post`/`del` functions). It returns `null` unless `questsStore` and `apiModule` are both found.
 
 ### Quest Processing (`src/content/quest-code/`)
 - **Routing**: `runner.ts` treats `WATCH_VIDEO*` as video; every other supported type uses heartbeat.
-- **Video**: POST `/quests/{id}/video-progress` with `{ timestamp }`; each step advances by `1 + Math.random()` capped at the target, ~1–1.5s apart. When complete, a final POST sets `timestamp` to `secondsNeeded` if the last step fell short.
-- **Heartbeat** (play/stream/activity): POST `/quests/{id}/heartbeat` with `stream_key` (or `application_id` for `PLAY_ON_DESKTOP`), then read server progress; ~25s plus up to 5s jitter, globally serialized with ≥2s spacing (`scheduleHeartbeatRequest`), plus a terminal heartbeat after completion.
+- **Video**: POST `/quests/{id}/video-progress` with `{ timestamp }`; each step advances by the real elapsed seconds since the last POST (±1s jitter, clamped at 0), paced 7–9.5s apart via `QUEST_VIDEO_INTERVAL_MIN` + `QUEST_VIDEO_INTERVAL_JITTER`. When complete, a final POST sets `timestamp` to `secondsNeeded` if the last step fell short.
+- **Heartbeat** (play/stream/activity): POST `/quests/{id}/heartbeat` with `stream_key` (or `application_id` for `PLAY_ON_DESKTOP`), then read server progress; ~25s plus up to 5s jitter, serialized per quest key with ≥2s spacing (`scheduleHeartbeatRequest`, `QUEST_HEARTBEAT_MIN_SPACING`), plus a terminal heartbeat after completion. Each scheduled request races a timeout; when it wins, the hung `api.post` is abandoned and a warning naming the quest key is logged.
 - **Retry**: up to `QUEST_RETRY_MAX_ATTEMPTS` (15) consecutive failures, exponential backoff from `QUEST_RETRY_BASE_DELAY` (2s) to `QUEST_RETRY_MAX_DELAY` (30s) plus jitter; the counter resets after a successful step; 400/401/403/404/409/410 are non-retryable; 429 honors `retry_after` with a 2s floor.
 - **Parallel**: `runner.ts` enqueues all `toRun` quests into `TaskQueue` (`src/utils/queue.ts`) with concurrency `QUEST_MAX_CONCURRENCY` (3), awaits `queue.awaitDrain()`, then logs the collected results. Do not replace this with unconstrained `Promise.all` (rate-limit risk).
+- **Staggered starts**: queued quests begin `QUEST_REQUEST_STAGGER_MS` (500 ms) apart instead of simultaneously, and each logs a start line.
+- **Stall detection**: the runner tracks each quest's last progress; a quest making no progress for `QUEST_MAX_STALL_CHECKS` (10) consecutive steps or `QUEST_STALL_NO_PROGRESS_MS` (90 s) is aborted with a `stalled` outcome (a warn log carries the last progress and last response body).
+- **Failure typing & diagnostics**: every failed `StepResult` carries a required `error: Error`, and each quest request is logged at debug level (method, URL, status, latency).
 - **Progress target**: `QuestStateI.secondsNeeded` comes from `taskData.target` and is both the processor's completion target and the panel's progress denominator. It is not a reliable video-runtime or completion-time estimate; do not change it merely to alter presentation.
 
 ### Account ID Lookup (`src/discord/current-user.ts`)
-`getCurrentAccountId()` tries `webpackRequire("287809")` first (UserStore fast path; BetterDiscord uses the same first module ID), then falls back to a `findModule()` scan for exports with `getCurrentUser()`/`getUser()`. `waitForCurrentAccountId()` polls quietly every 250 ms for up to 10 s, logging the failure reason once after exhaustion. `account-code.js` runs this probe in the MAIN world and emits `QUEST_ACCOUNT` (`accountId: null` on failure).
+`getCurrentAccountId()` tries `webpackRequire("287809")` first (UserStore fast path; BetterDiscord uses the same first module ID), then falls back to a `findModule()` cache scan for exports with `getCurrentUser()`/`getUser()`, returning the store plus which path matched. `waitForCurrentAccountId()` retries up to `ACCOUNT_ID_MAX_ATTEMPTS` (10) times spaced `ACCOUNT_ID_RETRY_DELAY_MS` (3 s) apart (~30 s window), treating a throwing `getCurrentUser()` as "not ready" and continuing to poll (the throw is logged once). On success it logs the matching lookup path at debug level. `account-code.js` runs this probe in the MAIN world and emits `QUEST_ACCOUNT` (`accountId: null` on failure).
+
+### Background Message Handler (`src/background/index.ts`)
+`chrome.runtime.onMessage` is a `switch` allowlist: `getVersion`, `resolveQuestAccount`, and `executeQuestCode`, plus a `default` that responds `{ success: false, error: "Unknown action" }` and returns `false`. Both quest actions validate the sender is a Discord tab (rejecting non-Discord URLs and senders without `sender.tab`). A JSDoc block documents that `sendResponse` is called exactly once per message.
 
 ### Cross-world Messaging (`src/shared/messaging.ts`)
 `window.postMessage` envelope: `{ prefix: "DISCORD_QUEST_COMPLETER", type: "QUEST_LIST" | "QUEST_UPDATE" | "QUEST_ACCOUNT" | "QUEST_LOG", data, accountId? }`. `quest-home` ignores anything failing `event.source === window` or `isQuestMessage()`; keep validators in sync with `QuestMessage` types. `sendUpdate()` attaches `accountId` when known. `src/shared/logging.ts` provides `flushLogs(logger)`, which drains the logger buffer and sends it as `QUEST_LOG`; the receiver appends at most 200 entries per message.
@@ -236,7 +242,7 @@ Manifest facts: permissions are `declarativeNetRequestWithHostAccess`, `scriptin
 | `tsconfig.json` | App/scripts typecheck config; excludes `tests/` |
 | `tsconfig.test.json` | Test typecheck config; extends `tsconfig.json`, maps `#/*` → `src/*` |
 | `tests/` | Browser-free `node:test` suite mirroring `src/`; typed fakes in `tests/helpers/` |
-| `src/constants.ts` | Central constants (User-Agent, endpoints, retry/heartbeat timings, concurrency cap, `SUPPORTED_TASKS`, history keys) |
+| `src/constants.ts` | Central constants (User-Agent, endpoints, retry/heartbeat/video timings, stall detection, stagger, concurrency cap, `SUPPORTED_TASKS`, history keys) |
 | `src/utils/project-config.ts` | Validates and loads `PROJECT.ini` for both build scripts |
 | `src/types.ts` | All TypeScript interfaces (Discord internals, messages, state) |
 | `docs/workflow.svg` | Workflow visualization SVG for end-users. |
@@ -317,7 +323,7 @@ Triggers on push to master and pull requests:
 4. Verifies artifacts with `unzip -l`
 5. Uploads Chrome and Firefox ZIPs as artifacts
 
-`npm run build` includes typecheck; CI has no test step.
+`npm run build` includes typecheck; CI also runs `npm test` (`.github/workflows/build.yml`).
 
 ### Release Workflow (`.github/workflows/release.yml`)
 Triggers on published GitHub releases:
@@ -340,9 +346,9 @@ Triggers on published GitHub releases:
 - **Packaging target**: plain `npm run package` packages the `dist/` root; after `--all` that includes both browser folders. Use `package:chrome` / `package:firefox`.
 - **Dual-build manifest**: standalone `build:manifest` writes to `dist/` by default; pass `--output dist/chrome` or `--output dist/firefox`.
 - **Quest concurrency cap**: quests run via `TaskQueue` with `QUEST_MAX_CONCURRENCY` (3); do not replace with unconstrained `Promise.all`.
-- **Heartbeat serialization**: all heartbeat POSTs share one queue with `QUEST_HEARTBEAT_MIN_SPACING` (2s); do not bypass `scheduleHeartbeatRequest` or parallelize them.
+- **Heartbeat serialization**: heartbeat POSTs are serialized per quest key (`stream_key`/`application_id`, fallback quest ID) with `QUEST_HEARTBEAT_MIN_SPACING` (2s); do not bypass `scheduleHeartbeatRequest` or parallelize them.
 - **Version source of truth** is `PROJECT.ini`, not `package.json` (which stays `0.0.0`).
-- **Stale doc**: `src/content/quest-home/README.md` lists removed modules; trust the current tree and this file instead.
+- **DNR UA single source**: `public/rules.json` carries a JSONC comment; the build syncs its User-Agent from `ELECTRON_USER_AGENT` and strips comments so `dist/*/rules.json` stays strict JSON.
 
 ## License
 

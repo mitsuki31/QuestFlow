@@ -97,7 +97,7 @@ The extension spoofs your user-agent to make Discord think you're using the desk
 4. **Quest state is initialized and queued** — up to three quests run concurrently through a `TaskQueue`.
 5. **Quest APIs are called**:
    - Video quests POST incremental timestamps to `/quests/{id}/video-progress` until the target or completion is reached.
-   - Heartbeat quests (`PLAY_ON_DESKTOP`, `STREAM_ON_DESKTOP`, `PLAY_ACTIVITY`) POST to `/quests/{id}/heartbeat` on a paced loop, with serialized heartbeat requests and a terminal heartbeat after completion.
+   - Heartbeat quests (`PLAY_ON_DESKTOP`, `STREAM_ON_DESKTOP`, `PLAY_ACTIVITY`) POST to `/quests/{id}/heartbeat` on a paced loop, with heartbeat requests serialized per quest key and a terminal heartbeat after completion.
    - Retryable failures use exponential backoff with jitter; rate-limit responses honor `Retry-After`; non-retryable client errors fail the quest.
 6. **Progress travels over `window.postMessage`** with the `DISCORD_QUEST_COMPLETER` envelope. `quest-home.js` validates messages, updates the panel, and records completions in per-account history. Diagnostic logs are drained into `QUEST_LOG` messages.
 7. **Account probe** — `account-code.js` runs in the MAIN world to identify the current Discord account. If it cannot be resolved, active quests still run, but history stays in memory for that page.
@@ -222,7 +222,7 @@ QuestFlow combines Discord web-client internals with standard extension APIs:
 - **User-Agent override** — applies declarative request-header rules for Discord origins and overrides `navigator.userAgent` / `navigator.platform` in the MAIN world.
 - **Webpack module discovery** — waits for Discord's webpack runtime and locates the quest, channel, guild-channel, API, and user stores by probing exports and known module IDs, with fallbacks when Discord renumbers modules.
 - **Quest filtering** — keeps only accepted, uncompleted, unexpired quests that contain a supported task in `taskConfigV2` (falling back to `taskConfig`).
-- **Bounded processing** — runs video or heartbeat processors through a `TaskQueue` capped at three concurrent quests. Video steps advance in small increments; heartbeat requests are globally serialized with minimum spacing, jitter, and post-completion terminal calls.
+- **Bounded processing** — runs video or heartbeat processors through a `TaskQueue` capped at three concurrent quests. Video steps advance in small increments; heartbeat requests are spaced per quest key (stream key, application ID, or quest ID) with a per-request timeout, jitter, and post-completion terminal calls.
 - **Cross-world messaging** — the injected MAIN-world script reports progress through validated `window.postMessage` messages. The isolated content script updates the panel and logger from those messages.
 - **Per-account history** — a MAIN-world probe resolves the current account snowflake; completed quests are merged into versioned `localStorage` history with validation, deduplication, and a 200-entry cap.
 - **Diagnostics** — logs are retained in a bounded in-memory ring buffer and can be copied or exported as text or JSON.
@@ -288,7 +288,7 @@ Original copyright and license notices are retained where applicable. See [NOTIC
 | **Build Tool** | esbuild with TypeScript |
 | **Bundling** | Background: ESM; content and injected scripts: IIFE |
 | **Target Browsers** | Chromium 120+ and Firefox 142.0+ |
-| **Quest Concurrency** | Up to 3 quests at once; heartbeat requests serialized |
+| **Quest Concurrency** | Up to 3 quests at once; heartbeat requests serialized per quest key |
 | **Quest History** | Per-account `localStorage` entries, capped at 200 |
 | **Tests** | Browser-free `node:test` via `tsx` (`npm test`) |
 | **Node.js** | 24.2+ (CI uses Node 24; `.nvmrc` pins v26.13) |

@@ -207,6 +207,25 @@ function loadJson<T = unknown>(
   return JSON.parse(cleaned) as T;
 }
 
+// Builds strict-JSON DNR rules from a JSONC source, syncing the User-Agent
+// header value to the given string (single source: ELECTRON_USER_AGENT).
+export function buildRulesJson(source: string, userAgent: string): string {
+  const rules = JSON.parse(stripJsonComments(source)) as Array<Record<string, any>>;
+
+  for (const rule of rules) {
+    const headers = rule.action?.requestHeaders;
+    if (!Array.isArray(headers)) continue;
+
+    for (const header of headers) {
+      if (header?.header === "User-Agent") {
+        header.value = userAgent;
+      }
+    }
+  }
+
+  return `${JSON.stringify(rules, null, 2)}\n`;
+}
+
 
 function removeField<T extends Record<string, unknown>>(
   obj: T,
